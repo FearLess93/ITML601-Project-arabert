@@ -283,4 +283,19 @@ Thanks to TensorFlow Research Cloud (TFRC) for the free access to Cloud TPUs, co
 **Fady Baly**: [Linkedin](https://www.linkedin.com/in/fadybaly/) | [Twitter](https://twitter.com/fadybaly) | [Github](https://github.com/fadybaly) | fgb06 (AT) mail (DOT) aub (DOT) edu | baly.fady (AT) gmail (DOT) com
 
 
+## ITML601 P4: Arabic Text Classification
+
+### Baseline reproduction: ArSAS
+
+The classification example linked from [`examples/README.md`](examples/README.md) uses ArSAS, not AJGT or HARD. The source notebook is [`examples/Text_Classification_with_AraBERT.ipynb`](examples/Text_Classification_with_AraBERT.ipynb); the separate reproduction copy is [`examples/Text_Classification_with_AraBERT_repro.ipynb`](examples/Text_Classification_with_AraBERT_repro.ipynb).
+
+- Dataset source: [ArSAS resources page](https://homepages.inf.ed.ac.uk/wmagdy/resources.htm). The page describes about 21K Arabic tweets, four sentiment classes, and six speech-act classes. The notebook uses `Tweet_text` and `Sentiment_label`.
+- Download: [ArSAS.zip](https://homepages.inf.ed.ac.uk/wmagdy/Resources/ArSAS.zip). The original HTTP URL redirects to HTTPS and was reachable on 2026-12-01.
+- Citation: Elmadany, A., H. Mubarak, and W. Magdy. “ArSAS: An Arabic Speech-Act and Sentiment Corpus of Tweets.” OSACT3, LREC 2018.
+- License: no dataset license or explicit reuse terms were found on the official resources page or download page as checked on 2026-12-01. The project team reports written permission for this course use; this is not an open-license grant and does not establish redistribution rights. Do not commit or redistribute the dataset archive.
+
+The source notebook's regular-training reference is macro-F1 0.6545 and accuracy 0.7975 at epoch 2. Its setup uses `aubmindlab/bert-base-arabertv02-twitter`, max length 128, learning rate `2e-5`, train batch size 16 with gradient accumulation 2, two epochs, seed 25, and an 80/20 split with `random_state=42`. These are reproduction targets, not results from this fork. The notebook selects the best checkpoint using the test set; project experiments must use a separate validation split for model selection and reserve the test split for final evaluation.
+
+The reproduction copy changes the AraBERT clone step to clone this fork and check out the assignment-pinned base commit `6fcebaebc97844d4b498900daa6314257f22c042`. Its data-download cell fetches only ArSAS over HTTPS; the unrelated HARD, ASTD, AraSenti, and LABR downloads are omitted. Cross-validation and ensemble sections are not part of this single-run baseline. No compatibility changes have been tested, and actual reproduction results are pending.
+
 
