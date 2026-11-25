@@ -715,14 +715,14 @@ def main() -> None:
             aggregate[model_name] = {
                 "macro_f1": {
                     "mean": float(np.mean(macro_f1)),
-                    "std": float(np.std(macro_f1, ddof=0)),
-                    "std_definition": "population standard deviation across completed seeds",
+                    "std": float(np.std(macro_f1, ddof=1)),
+                    "std_definition": "sample standard deviation (n-1) across completed seeds",
                     "per_seed": macro_f1,
                 },
                 "accuracy": {
                     "mean": float(np.mean(accuracy)),
-                    "std": float(np.std(accuracy, ddof=0)),
-                    "std_definition": "population standard deviation across completed seeds",
+                    "std": float(np.std(accuracy, ddof=1)),
+                    "std_definition": "sample standard deviation (n-1) across completed seeds",
                     "per_seed": accuracy,
                 },
             }
