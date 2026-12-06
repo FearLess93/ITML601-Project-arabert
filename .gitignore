@@ -73,9 +73,24 @@ docs/_build/
 
 # PyBuilder
 target/
+.DS_Store
 
 # Jupyter Notebook
 .ipynb_checkpoints
+
+# Private datasets and generated model artifacts
+*.xlsx
+*.zip
+/ArSAS*
+test_error_examples*.csv
+full_error_examples*.csv
+data/
+*.safetensors
+*.pt
+*.pth
+checkpoint-*/
+.arsas_mps_run/
+test_error_examples.csv
 
 # IPython
 profile_default/

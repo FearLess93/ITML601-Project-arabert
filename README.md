@@ -283,4 +283,238 @@ Thanks to TensorFlow Research Cloud (TFRC) for the free access to Cloud TPUs, co
 **Fady Baly**: [Linkedin](https://www.linkedin.com/in/fadybaly/) | [Twitter](https://twitter.com/fadybaly) | [Github](https://github.com/fadybaly) | fgb06 (AT) mail (DOT) aub (DOT) edu | baly.fady (AT) gmail (DOT) com
 
 
+## ITML601 P4: Arabic Text Classification
+
+### Environment and setup
+
+Create the local environment from the pinned dependency file:
+
+```bash
+python3.13 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install torch
+python -m pip install -r examples/tier1-requirements.txt
+```
+
+The requirement file pins `transformers==4.51.3`, `sentencepiece==0.2.1`,
+`farasapy==0.0.14`, `pyarabic==0.6.14`, and `emoji==1.6.1`, along with
+`pandas==3.1.2`, `scikit-learn==1.9.1`, `openpyxl==3.1.5`, and
+`accelerate==1.16.0`. It does not pin PyTorch because the appropriate CUDA or
+MPS build depends on the runtime.
+
+The default AJGT split is an 80/10/10 train/validation/test stratified split
+with seed 25. The AraBERT training seed is 25 by default. These defaults remain
+unchanged for reproducibility.
+
+Run the default AJGT experiment:
+
+```bash
+python examples/tier1_ajgt.py \
+  --data-path /private/path/AJGT.xlsx \
+  --output-dir /private/path/tier1-results
+```
+
+Run TF-IDF validation-only tuning:
+
+```bash
+python examples/tier1_ajgt.py \
+  --data-path /private/path/AJGT.xlsx \
+  --output-dir /private/path/tier1-tuned \
+  --tune-tfidf
+```
+
+Run five seeds with the fixed split seed 25:
+
+```bash
+python examples/tier1_ajgt.py \
+  --data-path /private/path/AJGT.xlsx \
+  --output-dir /private/path/tier1-seeds \
+  --seeds 25 26 27 28 29
+```
+
+Run five seeds and vary the split seed with each model seed:
+
+```bash
+python examples/tier1_ajgt.py \
+  --data-path /private/path/AJGT.xlsx \
+  --output-dir /private/path/tier1-seeds-vary-split \
+  --seeds 25 26 27 28 29 \
+  --vary-split
+```
+
+Save paired text-free predictions and calculate bootstrap intervals plus the
+exact McNemar test:
+
+```bash
+python examples/tier1_ajgt.py \
+  --data-path /private/path/AJGT.xlsx \
+  --output-dir /private/path/tier1-stats \
+  --save-predictions
+
+python examples/tier1_stats.py \
+  --predictions /private/path/tier1-stats/test_predictions.csv \
+  --output-json /private/path/tier1-stats/paired_stats.json \
+  --output-md /private/path/tier1-stats/paired_stats.md \
+  --seed 25 \
+  --resamples 10000
+```
+
+To export every test misclassification for manual review:
+
+```bash
+python examples/tier1_ajgt.py \
+  --data-path /private/path/AJGT.xlsx \
+  --output-dir /private/path/tier1-full-errors \
+  --export-errors-full
+```
+
+The full-error CSV contains raw AJGT tweet text and must never be committed.
+It is intentionally written outside normal source control and is ignored as
+`full_error_examples*.csv`, `test_error_examples*.csv`, `*.xlsx`, `ArSAS*`,
+and `data/`.
+
+The new full run is expected to take approximately minutes on CPU for TF-IDF,
+but substantially longer for AraBERT. On a Colab T4, two epochs for one seed
+are expected to take roughly 10-20 minutes; five seeds can require roughly
+50-100 minutes before queueing/package setup. On CPU, single- and multi-seed
+AraBERT runs are much slower and may take several hours. Actual time depends
+on runtime load and memory.
+
+### Baseline reproduction: ArSAS
+
+The classification example linked from [`examples/README.md`](examples/README.md) uses ArSAS, not AJGT or HARD. The source notebook is [`examples/Text_Classification_with_AraBERT.ipynb`](examples/Text_Classification_with_AraBERT.ipynb); the separate reproduction copy is [`examples/Text_Classification_with_AraBERT_repro.ipynb`](examples/Text_Classification_with_AraBERT_repro.ipynb).
+
+- Dataset source and availability: Elmadany et al. introduced ArSAS at OSACT3/LREC 2018. It is publicly downloadable for research from the [authors' resources page](https://homepages.inf.ed.ac.uk/wmagdy/resources.htm) as [`ArSAS.zip`](https://homepages.inf.ed.ac.uk/wmagdy/Resources/ArSAS.zip). The page describes about 21K Arabic tweets, four sentiment classes, and six speech-act classes. The notebook uses `Tweet_text` and `Sentiment_label`.
+- Citation: Elmadany, A., H. Mubarak, and W. Magdy. “ArSAS: An Arabic Speech-Act and Sentiment Corpus of Tweets.” OSACT3, LREC 2018.
+- License and handling: No explicit open-source license or open redistribution terms were identified on the official resources or download page when checked on 2026-12-01. Public download availability does not itself grant redistribution rights. Because ArSAS contains third-party Twitter posts, the reproduction notebook fetches the archive at runtime; neither the archive nor raw tweets are committed to or redistributed in this fork or report.
+
+The source notebook's regular-training reference is macro-F1 0.6545 and accuracy 0.7975 at epoch 2. Its setup uses `aubmindlab/bert-base-arabertv02-twitter`, max length 128, learning rate `2e-5`, train batch size 16 with gradient accumulation 2, two epochs, seed 25, and an 80/20 split with `random_state=42`. The reproduced epoch-2 result is macro-F1 0.646494 and accuracy 0.797487; epoch 1 is 0.625869 and 0.800000. This was one Tesla T4 run under Python 3.13 and Transformers 4.51.3. The notebook selects the best checkpoint using its test split, so the scores are a reproduction check rather than an unbiased final test estimate.
+
+The reproduction copy uses Transformers 4.51.3 and SentencePiece 0.2.1 for current Colab/Python compatibility, clones this fork, and checks out the assignment-pinned upstream commit `6fcebaebc97844d4b498900daa6314257f22c042`. Its data-download cell fetches only ArSAS over HTTPS; unrelated HARD, ASTD, AraSenti, and LABR downloads are omitted, while the notebook's cross-validation and ensemble sections remain present but were not run for the baseline.
+
+The reproduction notebook now detects Apple MPS as well as CUDA and prints the Trainer/model devices before training. For a local MPS run it uses per-device train/evaluation batches of 4 and gradient accumulation of 8 (effective train batch 32), with fp16 disabled. Existing saved training logs remain the earlier GPU run; rerun the notebook to produce separate MPS outputs. These settings do not replace the reported T4 baseline results.
+
+A separate local MPS run completed on the Apple MPS backend using PyTorch 2.15.0 and Transformers 4.51.3. It used the 80/20 ArSAS split with `random_state=42`, stratified by label, batch 4, and gradient accumulation 8. It produced accuracy 0.804271 and macro-F1 0.672266 on 3,980 held-out examples. Per-class F1 scores were Mixed 0.2255 (244 supports), Negative 0.8452 (1477), Neutral 0.8544 (1379), and Positive 0.7640 (880). The confusion-matrix row/column order was Mixed, Negative, Neutral, Positive. This was a reproduction diagnostic; because the held-out split was used for evaluation/checkpoint selection, it is not an unbiased final-test estimate and does not replace the earlier Tesla T4 reproduction.
+
+The pinned base repository is [aub-mind/arabert](https://github.com/aub-mind/arabert/tree/6fcebaebc97844d4b498900daa6314257f22c042). The pinned tree has no root `LICENSE`; its [`arabert/LICENSE`](https://github.com/aub-mind/arabert/blob/6fcebaebc97844d4b498900daa6314257f22c042/arabert/LICENSE) is the AUB ``SOFTWARE LICENSE AGREEMENT - AraBERT'' (2020), including a same-license condition for derivative contributions. The pinned `setup.py` does not declare a license field. This is not an MIT or Apache license. The ArSAS distribution status, the AJGT repository's AFL-3.0 license, and the AraBERT code license apply to different resources; neither code license establishes rights to redistribute ArSAS or its third-party tweet text.
+
+### Tier 1: AJGT experiment
+
+The instructor confirmed AJGT qualifies as the new dataset for this project. The upstream dataset repository describes 1,800 Positive/Negative tweets and provides `AJGT.xlsx`; its pinned [`LICENSE.md`](https://github.com/komari6/Arabic-twitter-corpus-AJGT/blob/19f8d21a400ee23d519ee71c59e556687e72f927/LICENSE.md) declares the Academic Free License v3.0. The dataset archive is a local input and must not be committed or redistributed. The reusable experiment is [`examples/tier1_ajgt.py`](examples/tier1_ajgt.py). It uses the same deterministic, stratified 80/10/10 train/validation/test split for AraBERT and TF-IDF + logistic regression, chooses the AraBERT checkpoint by validation macro-F1, and evaluates the test split after training.
+
+For provenance, the AJGT source repository is pinned to revision `19f8d21a400ee23d519ee71c59e556687e72f927`; the local workbook SHA-256 is `966c52213872b6b8a3ced5fb7c60aee2abf47ca673c7d2c2eeb064a60bc9ed51`. The workbook's byte-for-byte identity with that revision was not independently verified. The run used that local workbook, seed 25, and an 80/10/10 stratified split. It contained 1,800 usable rows (900 per class), with no dropped blank rows or exact duplicate texts. The split contained 1,440 training rows (720 per class), 180 validation rows (90 per class), and 180 test rows (90 per class). There was no exact raw-text or preprocessed-text overlap between splits.
+
+The completed run used Apple MPS with Python 3.13.18, PyTorch 2.15.0, Transformers 4.51.3, and scikit-learn 1.9.1. AraBERT used max length 128, learning rate `2e-5`, two epochs, per-device batch size 4, and gradient accumulation 8 (effective batch size 32). Batch size 16 exceeded available MPS memory. AraBERT selected epoch 2 by validation macro-F1. TF-IDF used word unigrams/bigrams, 50,000 maximum features, sublinear term frequency, and logistic regression with `C=1.0` and `max_iter=2000`.
+
+| Model | Validation macro-F1 | Test macro-F1 | Test accuracy | Selected epoch |
+|---|---:|---:|---:|---:|
+| AraBERT | 0.938872 | 0.944417 | 0.944444 | 2 |
+| TF-IDF + logistic regression | 0.844368 | 0.872187 | 0.872222 | N/A |
+
+On this single test split, AraBERT's macro-F1 is 0.072230 higher than the TF-IDF baseline's. This is a one-seed result and does not establish statistical significance or run-to-run stability. Metrics and confusion matrices were kept outside the Git checkout; do not commit the workbook, checkpoints, or tweet-level error examples.
+
+The following optional workflow reruns the experiment on a Colab GPU, keeps outputs in Google Drive (outside the Git checkout), and leaves Colab's CUDA-enabled PyTorch installation intact. Hardware differences may affect results.
+
+1. In Colab, select **Runtime > Change runtime type > GPU**.
+2. Clone the fork containing the experiment script and requirements file. If the latest workspace changes have not been pushed to GitHub, upload the current `tier1_ajgt.py` and `tier1-requirements.txt` from the workspace in the replacement cell below.
+
+```python
+!git clone https://github.com/FearLess93/ITML601-Project-arabert.git /content/ITML601-Project-arabert
+%cd /content/ITML601-Project-arabert
+```
+
+If needed, run this optional cell to replace those two files with the current local copies. Select both files from `examples/` when prompted:
+
+```python
+%cd /content/ITML601-Project-arabert/examples
+from google.colab import files
+
+uploaded = files.upload()
+required = {"tier1_ajgt.py", "tier1-requirements.txt"}
+missing = required.difference(uploaded)
+if missing:
+    raise ValueError(f"Upload both current experiment files; missing: {sorted(missing)}")
+```
+
+3. Install the experiment dependencies. The requirements file intentionally does not replace Colab's PyTorch/CUDA build.
+
+```python
+%cd /content/ITML601-Project-arabert
+%pip install -r examples/tier1-requirements.txt
+```
+
+4. Provide `AJGT.xlsx` either by uploading it into `/content` or by putting it in the root of Google Drive. The dataset itself should not be placed in the repository.
+
+**Option A — upload the spreadsheet in Colab:**
+
+```python
+%cd /content
+from pathlib import Path
+from google.colab import files
+
+uploaded = files.upload()  # Select AJGT.xlsx
+AJGT_PATH = Path("/content/AJGT.xlsx")
+if "AJGT.xlsx" not in uploaded or not AJGT_PATH.is_file():
+    raise FileNotFoundError("Upload the dataset with the exact filename AJGT.xlsx.")
+```
+
+**Option B — read it from Google Drive:**
+
+```python
+from pathlib import Path
+from google.colab import drive
+
+drive.mount("/content/drive")
+AJGT_PATH = Path("/content/drive/MyDrive/AJGT.xlsx")
+if not AJGT_PATH.is_file():
+    raise FileNotFoundError(f"Place AJGT.xlsx at {AJGT_PATH}.")
+```
+
+5. Run the comparison. This writes checkpoints and result files to a Drive directory outside the Git checkout:
+
+```python
+from pathlib import Path
+import subprocess
+import sys
+from datetime import datetime
+from google.colab import drive
+
+if not Path("/content/drive/MyDrive").is_dir():
+    drive.mount("/content/drive")
+run_id = datetime.now().strftime("%Y%m%d_%H%M%S")
+OUTPUT_DIR = Path(f"/content/drive/MyDrive/ITML601/tier1_ajgt_seed25_{run_id}")
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+subprocess.run(
+    [
+        sys.executable,
+        "/content/ITML601-Project-arabert/examples/tier1_ajgt.py",
+        "--data-path",
+        str(AJGT_PATH),
+        "--output-dir",
+        str(OUTPUT_DIR),
+        "--batch-size",
+        "4",
+        "--gradient-accumulation-steps",
+        "8",
+    ],
+    check=True,
+)
+print(f"Outputs saved to: {OUTPUT_DIR}")
+```
+
+6. Inspect the JSON metrics and CSV artifacts:
+
+```python
+import json
+import pandas as pd
+
+results = json.loads((OUTPUT_DIR / "results.json").read_text(encoding="utf-8"))
+print(json.dumps(results, ensure_ascii=False, indent=2))
+display(pd.read_csv(OUTPUT_DIR / "arabert_confusion_matrix.csv"))
+display(pd.read_csv(OUTPUT_DIR / "tfidf_logistic_regression_confusion_matrix.csv"))
+display(pd.read_csv(OUTPUT_DIR / "test_error_examples.csv"))
+```
+
+The Colab workflow writes `results.json`, confusion matrices, checkpoints, and `test_error_examples.csv` to Drive. Keep the spreadsheet, checkpoints, and tweet-level error examples private and out of Git. Review error examples using only short, redacted or paraphrased text; preprocessing does not guarantee that tweet text is unidentifiable. The result table above is from the completed local run, not a result from a future Colab rerun.
 
