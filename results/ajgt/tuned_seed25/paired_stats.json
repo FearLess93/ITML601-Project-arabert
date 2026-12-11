@@ -1,0 +1,72 @@
+{
+  "input": "/Users/darwish/.copilot/session-state/ced75543-cce6-4a45-aa98-0c37828f5bfb/files/tier1_tuned_run/test_predictions.csv",
+  "n_examples": 180,
+  "labels": [
+    "Negative",
+    "Positive"
+  ],
+  "bootstrap": {
+    "resamples": 10000,
+    "seed": 25,
+    "method": "paired percentile bootstrap over test-example indices",
+    "arabert": {
+      "macro_f1": {
+        "observed": 0.9444169960474309,
+        "confidence_interval_95": {
+          "lower": 0.9085714285714286,
+          "upper": 0.9774407820528888
+        }
+      },
+      "accuracy": {
+        "observed": 0.9444444444444444,
+        "confidence_interval_95": {
+          "lower": 0.9111111111111111,
+          "upper": 0.9777777777777777
+        }
+      }
+    },
+    "tfidf": {
+      "macro_f1": {
+        "observed": 0.8721867185329257,
+        "confidence_interval_95": {
+          "lower": 0.821870361207323,
+          "upper": 0.9166640945708201
+        }
+      },
+      "accuracy": {
+        "observed": 0.8722222222222222,
+        "confidence_interval_95": {
+          "lower": 0.8222222222222222,
+          "upper": 0.9166666666666666
+        }
+      }
+    },
+    "paired_difference_arabert_minus_tfidf": {
+      "macro_f1": {
+        "observed": 0.07223027751450517,
+        "confidence_interval_95": {
+          "lower": 0.016676367624554454,
+          "upper": 0.12829683976420256
+        }
+      },
+      "accuracy": {
+        "observed": 0.07222222222222219,
+        "confidence_interval_95": {
+          "lower": 0.01666666666666672,
+          "upper": 0.12777777777777777
+        }
+      }
+    }
+  },
+  "mcnemar": {
+    "table": {
+      "arabert_correct_tfidf_correct": 150,
+      "arabert_correct_tfidf_incorrect": 20,
+      "arabert_incorrect_tfidf_correct": 7,
+      "arabert_incorrect_tfidf_incorrect": 3
+    },
+    "discordant_total": 27,
+    "p_value_two_sided": 0.0191572904586792,
+    "method": "exact binomial McNemar"
+  }
+}
