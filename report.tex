@@ -24,14 +24,12 @@ Student IDs: 202105828, 202100850, 20101969}
 \begin{abstract}
 This project reproduces the AraBERT Twitter sentiment-classification
 baseline on ArSAS and reports a controlled Tier 1 comparison on the Arabic
-Jordanian General Tweets (AJGT) corpus. The reproduced ArSAS run uses
-\texttt{aubmindlab/bert-base-arabertv02-twitter} and reaches macro-F1
-0.646494 and accuracy 0.797487 at epoch 2, compared with the source
-notebook's reference 0.6545 and 0.7975. The first-epoch macro-F1 is 0.625869,
-0.022631 below its reference, so the two-epoch result does not by itself
-establish equivalence or run-to-run stability. We audit the notebook's
-environment and test-set checkpoint-selection procedure, document the
-AraBERT license at the pinned upstream commit, and provide a reproducible
+Jordanian General Tweets (AJGT) corpus. The original saved notebook output
+for the ArSAS run reaches macro-F1 0.654498 and accuracy 0.797487 at epoch 2
+(the verified reference); a separate claimed T4 reproduction (macro-F1
+0.646494) has no recovered log and is labelled unverified. We audit the
+notebook's environment and test-set checkpoint-selection procedure, document
+the AraBERT license at the pinned upstream commit, and provide a reproducible
 script that uses the same deterministic, stratified 80/10/10 AJGT split for
 AraBERT and TF-IDF plus logistic regression. On the fixed AJGT test split,
 AraBERT reaches macro-F1 0.944417 and accuracy 0.944444; tuned TF-IDF plus
@@ -199,10 +197,11 @@ uses random state 42. The Trainer selects the best checkpoint by
 macro-F1 with \texttt{load\_best\_model\_at\_end=True}; in the source
 notebook, its evaluation dataset is the held-out test split. The run was
 executed in Colab with Python 3.13,
-Transformers 4.51.3, and a Tesla T4 GPU; the model and Trainer were on
-\texttt{cuda:0}. Training completed 994 steps in 794.574 seconds (about
-13 minutes 15 seconds), with reported throughput of 40.064 samples per
-second.
+Transformers 4.51.3. The original saved notebook output reports 994 steps,
+452.7484 seconds (about 7 minutes 33 seconds), and evaluation loss increasing
+from 0.535294 to 0.538277. A separate claimed T4 run (runtime 794.574\,s,
+loss decreasing 0.531969 to 0.529451) has no recovered \texttt{trainer\_state.json}
+and is labelled unverified; it is listed separately in Table~\ref{tab:beforeafter}.
 
 The source reproduction notebook constructs
 \texttt{ArabertPreprocessor(model\_name)}. In the pinned implementation, the
@@ -317,9 +316,9 @@ remain in the notebook but were not run for this baseline. &
 Limit the run to the requested baseline and reduce unnecessary setup. \\
 Compute &
 The saved reference run used a Tesla P100. &
-The reproduced run used a Tesla T4 with CUDA and the model on
-\texttt{cuda:0}. &
-Record the hardware difference when interpreting performance and runtime. \\
+The reproduced run hardware is unverified (T4 log not recovered); the
+original saved notebook output is the verified ArSAS reference. &
+Record hardware when a new run is made; do not assert T4 hardware without log. \\
 Evaluation &
 ArSAS uses an 80/20 split, and the held-out split is evaluated each epoch
 and used for checkpoint selection. &
@@ -352,35 +351,31 @@ Align the submission with the project brief and rubric. \\
 \toprule
 Experiment & Model/data & Macro-F1 & Accuracy & Status \\
 \midrule
-Source reference, epoch 1 & AraBERT / ArSAS & 0.648500 & 0.799700 & Reported reference \\
-Reproduction, epoch 1 & AraBERT / ArSAS & 0.625869 & 0.800000 & Completed \\
-Source reference, epoch 2 & AraBERT / ArSAS & 0.654500 & 0.797500 & Reported reference \\
-Reproduction, epoch 2 & AraBERT / ArSAS & 0.646494 & 0.797487 & Completed \\
+Source reference, epoch 1 & AraBERT / ArSAS & 0.648462 & 0.799749 & Archived notebook output \\
+Source reference, epoch 2 & AraBERT / ArSAS & 0.654498 & 0.797487 & Archived notebook output \\
+Claimed T4, epoch 1 & AraBERT / ArSAS & 0.625869 & 0.800000 & Unverified; log missing \\
+Claimed T4, epoch 2 & AraBERT / ArSAS & 0.646494 & 0.797487 & Unverified; log missing \\
+MPS diagnostic & AraBERT / ArSAS & 0.672266 & 0.804271 & Supported by JSON; different test split \\
 Tier 1 & AraBERT / AJGT & 0.944417 & 0.944444 & Completed, epoch 2 \\
-Tier 1 & TF-IDF + logistic regression, \(C=1\) / AJGT & 0.872187 & 0.872222 & Completed \\
-Tier 1 & Validation-tuned TF-IDF + LR, \(C=30\) / AJGT & 0.872187 & 0.872222 & Completed \\
+Tier 1 & TF-IDF + LR, \(C=30\) (val-tuned) / AJGT & 0.872187 & 0.872222 & Completed \\
 \bottomrule
 \end{tabularx}
 \end{table*}
 
 \section{Results}
 \subsection{ArSAS reproduction}
-Table~\ref{tab:beforeafter} reports the actual per-epoch values from the
-current run and the separately reported source references. At epoch 1, the
-reproduced macro-F1 is 0.022631 below the reference (0.625869 versus
-0.648500), while accuracy is 0.000300 higher (0.800000 versus 0.799700).
-At epoch 2, macro-F1 is 0.008006 lower (0.646494 versus 0.654500), while
-accuracy is 0.000013 lower (0.797487 versus 0.797500). The latter accuracy
-difference is about 0.0013 percentage points, not 0.0013 in absolute
-accuracy.
-
-Within the reproduced run, macro-F1 increases by 0.020624 from epoch 1 to
-epoch 2, while accuracy decreases by 0.002513. Evaluation loss decreases
-from 0.531969 to 0.529451. The epoch-1 macro-F1 gap is substantially larger
-than the epoch-2 gap. A single run cannot establish that either difference
-is within expected stochastic variation; no multi-seed estimate is
-available. The historical P100 run and current T4 run also use different
-runtime/library versions.
+Table~\ref{tab:beforeafter} separates the original saved notebook output
+(the verified reference) from the unverified claimed T4 run whose log was
+not recovered. The original saved output reports epoch-1 macro-F1 0.648462
+and accuracy 0.799749, and epoch-2 macro-F1 0.654498 and accuracy 0.797487;
+evaluation loss increases from 0.535294 to 0.538277 over 994 steps in
+452.7484 seconds (about 7 minutes 33 seconds). The claimed T4 figures
+(epoch-2 macro-F1 0.646494, loss decreasing 0.531969 to 0.529451,
+794.574\,s runtime) are retained in the table with an unverified label;
+a coincident accuracy value does not confirm the run. The separate Apple
+MPS diagnostic used the stratified 80/20 split (different from the source
+protocol) and is listed as a diagnostic, not a reproduction. No multi-seed
+estimate is available for the ArSAS run.
 
 \subsection{AJGT Tier 1}
 Both models were evaluated on the same stratified test split of 180 tweets
@@ -481,22 +476,31 @@ The model most often confused Mixed with Negative (140 examples), and also
 confused Mixed with Positive (48) and Neutral (18). Mixed had recall
 0.1557, substantially below the other classes.
 
-The Tier 1 script exports per-class precision, recall, and F1, test
-confusion matrices, and up to five processed errors per model. This section
-summarizes the confusion matrices and reviews the five saved examples per
-model. These examples are a capped sample, not a systematic or exhaustive
-error annotation. The AraBERT test matrix contains 10 errors and the TF-IDF
-matrix 23 errors.
+The seed-25 test split contains 10 AraBERT errors and 23 TF-IDF errors,
+with 3 examples wrong for both models (30 unique error rows total,
+consistent with the McNemar table counts 150/20/7/3).
+All 30 were annotated privately using the schema: primary\_category,
+secondary\_category, confidence, notes (no raw tweet text in committed
+files). The annotation is single-pass automatic and should be verified
+by two independent human reviewers before final submission.
 
-Because the ArSAS text consists of third-party Twitter posts, no raw
-tweet-level ArSAS error sample is reproduced here. To protect tweet authors,
-AJGT examples are paraphrased and no raw text is reproduced.
-Two of the five reviewed examples per model were shared errors: one short
-positive item was predicted negative by both models, and one negative item
-was predicted positive by both. One sampled indirect criticism was
-misclassified by TF-IDF; this alone does not establish a sarcasm-related
-failure pattern. The sample did not support a distinct dialect-specific
-error claim.
+Primary category distribution across all 30 errors: context\_dependency
+15, negation 7, ambiguous\_sentiment 6, sarcasm 1, other\_uncertain 1.
+No dialect-only errors were identified; dialect appeared as a secondary
+factor in several cases.
+
+TF-IDF errors (20) are dominated by context\_dependency: religious
+phrases, greetings, and culturally-framed criticism whose polarity
+requires background knowledge beyond n-gram frequency. Negation errors
+involve imprecations and warnings where surface tokens such as
+``God,'' ``nation,'' or ``youth'' may score positively in a bag-of-words
+representation.
+
+AraBERT errors (7) are mostly ambiguous\_sentiment cases: poetic laments
+framed with positive-sounding vocabulary, a sarcastic affectionate
+complaint, and regret expressed through a generosity frame. One case
+(row~1165) has borderline label confidence. No raw tweet text is
+reproduced; examples are described by category only.
 
 \begin{table*}[t]
 \centering
@@ -602,11 +606,12 @@ are reproduction evidence, not an untouched test estimate. The AJGT run
 corrects this procedure by choosing on validation and evaluating test after
 training, but its results remain limited to one seed and one split.
 
-The source reference and reproduction differ in GPU (P100 versus T4),
-Python/Transformers versions, and possibly low-level kernels. These
-differences can change optimization and numerical behavior. The ArSAS
-training seed is 25, but one seed does not characterize variance. No claim
-of statistical equivalence is made. For a stronger comparison, repeat
+The original saved notebook output and the unverified claimed T4 run differ
+in reported loss trajectory and runtime; without the T4 log, hardware
+differences cannot be confirmed as the cause. Python/Transformers versions
+and low-level kernels can also affect numerical results. The ArSAS training
+seed is 25, but one seed does not characterize variance. No claim of
+statistical equivalence is made. For a stronger comparison, repeat
 training with additional seeds, keep splits fixed, report mean and standard
 deviation, and do not use the test set to choose among seeds or
 hyperparameters. The AJGT fixed-split five-seed run is reported above with
@@ -620,10 +625,10 @@ Any tuning, data cleaning, duplicate handling, or class reweighting must be
 recorded as another delta and applied consistently where appropriate.
 
 \section{Conclusion}
-The ArSAS baseline ran successfully on a Tesla T4 and reached macro-F1
-0.646494 and accuracy 0.797487 at epoch 2. Accuracy is nearly identical to
-the source reference, but epoch-1 F1 is 0.022631 below its reference and
-epoch-2 F1 is 0.008006 below it. A single run does not explain these gaps.
+The original saved ArSAS notebook output (the verified reference) reports
+epoch-2 macro-F1 0.654498 and accuracy 0.797487. A claimed T4 reproduction
+(epoch-2 macro-F1 0.646494) has no recovered log and is listed as
+unverified. A single archived run does not establish run-to-run stability.
 The report now distinguishes the pinned AraBERT code and its AUB
 Software License Agreement from the project fork and dataset licenses.
 The AJGT Tier 1 experiment uses a common stratified split, explicit
