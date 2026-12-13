@@ -7,16 +7,16 @@ Three records must stay separate:
 | Record | Epoch-2 macro-F1 | Epoch-2 accuracy | Status |
 |---|---:|---:|---|
 | Original saved notebook output | 0.654498 | 0.797487 | Archived reference |
-| Claimed T4 reproduction | 0.646494 | 0.797487 | Unverified; log not recovered |
+| Colab T4 rerun | 0.646494 | 0.797487 | Saved notebook in `results/arsas/t4/`; does not replace the reference |
 | Stratified MPS diagnostic | 0.672266 | 0.804271 | Supported by `results/arsas/mps/results.json`; different test split |
 
-The MPS diagnostic used a stratified 80/20 split with `random_state=42`. It is not a direct reproduction of the source notebook, and it does not stand in for the missing T4 log. Earlier T4 figures are kept in `results/arsas/evidence_audit.md` only.
+The MPS diagnostic used a stratified 80/20 split with `random_state=42`. It is not a direct reproduction of the source notebook, and it is a different record from the Colab T4 rerun. The T4 scores and the notebook log are in `results/arsas/t4/` and `results/arsas/evidence_audit.md`.
 
-`examples/Text_Classification_with_AraBERT_repro.ipynb` is ready for one new unstratified run. This correction did not launch that training run. Do not describe the reproduction as successful until that notebook finishes and its evidence file is archived under a new dated path.
+`examples/Text_Classification_with_AraBERT_repro.ipynb` is the prepared copy. The executed Colab file is `results/arsas/t4/Text_Classification_with_AraBERT_repro_t4.ipynb`. That run finished on a Tesla T4 on 2026-12-13. Its trainer runtime is 778.1384 seconds. An earlier figure of 794.574 seconds is not in the notebook.
 
 ## Intended runtime
 
-The notebook lists these Colab package pins. Listing them does not mean they were reinstalled and executed successfully for a new training run:
+The Colab T4 notebook installed these packages before training:
 
 - `transformers==4.51.3`
 - `sentencepiece==0.2.1`
