@@ -9,8 +9,8 @@
 \usepackage{cite}
 \usepackage[hidelinks]{hyperref}
 
-\title{Arabic Sentiment Classification with AraBERT:\\
-Baseline Reproduction and Tier 1 Evaluation}
+\title{Arabic Tweet Sentiment with AraBERT:\\
+Baseline Audit and a Controlled AJGT Comparison}
 
 \author{
 \IEEEauthorblockN{Husain Ali Husain Hasan, Ali Alasfoor, Sayed Mohamed Aqeel}
@@ -22,22 +22,22 @@ Student IDs: 202105828, 202100850, 20101969}
 \maketitle
 
 \begin{abstract}
-This project reproduces the AraBERT Twitter sentiment-classification
-baseline on ArSAS and reports a controlled Tier 1 comparison on the Arabic
-Jordanian General Tweets (AJGT) corpus. The original saved notebook output
-for the ArSAS run reaches macro-F1 0.654498 and accuracy 0.797487 at epoch 2
-(the verified reference); a separate claimed T4 reproduction (macro-F1
-0.646494) has no recovered log and is labelled unverified. We audit the
-notebook's environment and test-set checkpoint-selection procedure, document
-the AraBERT license at the pinned upstream commit, and provide a reproducible
-script that uses the same deterministic, stratified 80/10/10 AJGT split for
-AraBERT and TF-IDF plus logistic regression. On the fixed AJGT test split,
-AraBERT reaches macro-F1 0.944417 and accuracy 0.944444; tuned TF-IDF plus
-logistic regression reaches 0.872187 and 0.872222, respectively. Across five
-fixed-split seeds, AraBERT mean macro-F1 is 0.945528 (sample standard
-deviation 0.006094) and mean accuracy is 0.945556 (sample standard deviation
-0.006086). Bootstrap confidence intervals and an exact McNemar test are
-reported for the seed-25 paired comparison.
+Arabic tweet sentiment is difficult to measure because writers mix Modern
+Standard Arabic with dialect, informal orthography, and context-dependent
+polarity. This project audits the AraBERT classification example on ArSAS
+and compares AraBERT with TF-IDF plus logistic regression on the Arabic
+Jordanian General Tweets (AJGT) corpus. The reproduction notebook is prepared
+for the original unstratified ArSAS protocol, but a directly comparable
+training rerun has not been verified. The archived notebook output remains
+the reference for that procedure. On AJGT, both models share one stratified
+80/10/10 split, the same preprocessor, and validation-only model selection.
+At training seed 25, AraBERT reaches test macro-F1 0.944417 and accuracy
+0.944444, and the tuned lexical baseline reaches 0.872187 and 0.872222. A
+paired bootstrap gives a 95\% confidence interval of [0.016676, 0.128297]
+for the macro-F1 difference, and an exact McNemar test gives \(p = 0.019157\).
+Across five fixed-split seeds, AraBERT mean macro-F1 is 0.945528 with sample
+standard deviation 0.006094. Conclusions are limited to the archived ArSAS
+reference and to the AJGT split evaluated here.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -45,48 +45,65 @@ Arabic NLP, sentiment analysis, AraBERT, AJGT, ArSAS, TF-IDF, reproducibility
 \end{IEEEkeywords}
 
 \section{Introduction}
-Sentiment classification predicts an attitude or polarity label from text.
-Arabic social-media text presents difficulties for standard classifiers:
-users write in Modern Standard Arabic and regional dialects, use informal
-orthography and repeated characters, and communicate with emojis, sarcasm,
-and context-dependent expressions. A model's aggregate accuracy can hide
-uneven results across labels, dialects, or authors. For this reason, this
-project reports macro-F1 alongside accuracy and treats the model as a
-research baseline rather than a system suitable for high-impact decisions.
+Sentiment classification assigns a polarity label to a text. Arabic tweets
+make that assignment unstable: writers move between Modern Standard Arabic
+and regional dialects, spell informally, repeat characters, and rely on
+emoji, sarcasm, and context outside the tweet. An accuracy score can hide
+weak performance on a minority label. This project therefore reports
+macro-F1 with accuracy, and it treats the resulting models as research
+baselines.
 
-The project has two parts. First, it reproduces the AraBERT example on ArSAS,
-which is the dataset selected by the source notebook's regular-training
-section. Second, the rubric's Tier 1 core requires a new Arabic dataset and
-a comparison between an AraBERT model using the repository's preprocessor
-and a TF-IDF plus logistic-regression baseline. AJGT is used for this
-extension. The course instructor approved AJGT for this comparison. A
-written copy of that approval is not stored in this repository. The comparison
-is implemented in \texttt{examples/tier1\_ajgt.py} and has been run on the
-pinned split.
+A published example is useful only when its procedure can be audited. The
+source AraBERT notebook selects ArSAS for its regular-training section and
+chooses a checkpoint on the held-out split. Before any new comparison, that
+procedure needs a precise record of its split, training settings, and
+evidence. The comparison itself then needs a shared split, shared text
+processing, and a classical baseline whose hyperparameters are chosen
+without the test set.
 
-The verified ArSAS reference is the original saved notebook output, not a
-new training run completed for this correction. A claimed T4 reproduction
-has no recovered log. On AJGT, seed-25 paired comparison and five-seed
-fixed-split stability are reported as separate results.
+The work has three parts. First, it audits the ArSAS example and prepares a
+reproduction notebook for the original unstratified protocol. That notebook
+has not been run to a verified, directly comparable result, so the archived
+notebook output remains the reference. Second, it runs a controlled Tier 1
+comparison on AJGT between the Twitter AraBERT checkpoint, with the
+repository preprocessor, and TF-IDF plus logistic regression. Third, it
+strengthens that comparison with validation-only tuning, five fixed-split
+training seeds, a paired statistical test, and a structured error inventory.
+The course instructor approved AJGT for the comparison. A written copy of
+that approval is not stored in this repository.
 
 \section{Related Work}
-AraBERT is a pretrained Transformer model for Arabic language understanding
-\cite{antoun2020arabert}. The selected Twitter checkpoint was pretrained
-further on tweets and includes emoji vocabulary; its preprocessing utility
-is intended to normalize Arabic text consistently with the model
-\cite{arabertrepo}. ArSAS is a corpus of Arabic tweets annotated for
-sentiment and speech act \cite{arsas}. AJGT is described by its source
-repository as 1,800 positive/negative tweets in Modern Standard Arabic or
-Jordanian dialect; its associated paper presents machine-learning analysis
-of Arabic tweets \cite{ajgtpaper,ajgtrepo}. These datasets support different
-claims: the ArSAS run reproduces the notebook's selected baseline, while
-AJGT tests the Tier 1 comparison on a smaller binary dataset.
+AraBERT adapts the BERT encoder to Arabic \cite{antoun2020arabert,devlin2019bert}.
+The 2020 model was pretrained mainly on news and similar formal text. Later
+Arabic encoders, including ARBERT and the tweet-pretrained MARBERT, show that
+pretraining data and dialect coverage change downstream behavior
+\cite{abdulmageed2021marbert}. This project uses
+\path{aubmindlab/bert-base-arabertv02-twitter} because the source notebook
+selects that checkpoint. The pinned repository describes it as continued
+masked-language-model training on about 60 million Arabic tweets, with emoji
+tokens added to the vocabulary \cite{arabertrepo}. This project adopts
+that checkpoint because the source notebook selects it. A comparison with
+MARBERT or other Arabic encoders is outside the present experiments.
 
-TF-IDF represents documents using term-frequency/inverse-document-frequency
-features. Logistic regression is a standard linear classifier for sparse
-text features. The scaffold uses scikit-learn's vectorizer and classifier
-\cite{scikit}; its purpose is a transparent classical baseline, not a claim
-that a single vectorizer configuration is optimal.
+Arabic social-media sentiment is difficult because tweets mix Modern Standard
+Arabic, dialect, and informal spelling, and because a single label compresses
+subjective language \cite{abdulmageed2014samar,arsas}. A contextual encoder
+can use the tokens around a word. A sparse TF-IDF vector cannot. TF-IDF
+remains a standard term-weighting method \cite{salton1988}, and word and
+bigram features with a linear classifier are a strong, inspectable baseline
+for short sentiment texts \cite{wang2012baselines,scikit}. The AJGT experiment
+asks whether the contextual checkpoint improves on that lexical baseline
+under one shared split and one shared preprocessor. The answer is specific
+to that comparison.
+
+ArSAS is a multi-dialect tweet corpus annotated for speech act and for four
+sentiment classes \cite{arsas}. AJGT is a binary corpus of Jordanian-dialect
+and Modern Standard Arabic tweets, introduced with classical
+machine-learning experiments \cite{ajgtpaper,ajgtrepo}. The upstream
+classification notebook contains a loader for AJGT among other datasets.
+Its regular-training section sets the selected dataset to ArSAS. AJGT is
+therefore the Tier 1 comparison corpus. The course instructor approved that
+choice. A written copy of the approval is not stored in this repository.
 
 \section{Datasets, Provenance, and Licensing}
 \subsection{ArSAS baseline}
@@ -169,43 +186,61 @@ The base code is \texttt{aub-mind/arabert} pinned to commit
 6314257f22c042}. At that commit the root
 does not contain a \texttt{LICENSE} file; the nested
 \texttt{arabert/LICENSE} contains the ``SOFTWARE LICENSE AGREEMENT -
-AraBERT,'' copyright 2020 American University of Beirut. It permits use,
-copying, modification, and distribution subject to the stated copyright,
-disclaimer, and attribution conditions, and requires contributions built
-upon the material to use the same license. The pinned \texttt{setup.py}
-does not declare a license field or classifier. This report cites the
-nested license explicitly and does not label the code MIT or Apache
-\cite{arabertrepo}.
+AraBERT,'' copyright 2020 American University of Beirut \cite{arabertrepo}.
+It permits use, copying, modification, and distribution subject to the
+stated copyright, disclaimer, and attribution conditions, and requires
+contributions built upon the material to use the same license. The pinned
+\texttt{setup.py} does not declare a license field or classifier.
 
-The project fork is \texttt{FearLess93/ITML601-Project-arabert}. The
-archived AJGT metrics were produced at commit
-\texttt{8760ddb460202dd610e2444724b7a03bd769a5b5}. This report's corrected
-narrative supersedes the text frozen at
-\texttt{736e944d18de06abeafef33f608827bb108b426d}. Those are different
-commits: the first produced the measured AJGT files, and the second is the
-parent of this report correction. The fork is distinct
+The project fork is
+\texttt{FearLess93/\allowbreak ITML601-\allowbreak Project-arabert}
+\cite{fork}. The archived AJGT metrics were produced at commit
+\texttt{8760ddb4\allowbreak 60202dd6\allowbreak 10e24447\allowbreak
+24b7a03b\allowbreak d769a5b5}. This narrative supersedes the report text at
+\texttt{94a44153\allowbreak d0255cbd\allowbreak 7c778a71\allowbreak
+d16982cf\allowbreak d208a035}. Those are different
+commits: the earlier one produced the measured AJGT files, and this report
+revises the narrative at the later one. The fork is distinct
 from the pinned upstream base commit. The ArSAS distribution terms, the
 AJGT repository's declared AFL-3.0 license, and the AUB license for the
 AraBERT codebase concern different resources; neither code license
 establishes redistribution rights for ArSAS or its third-party tweet text.
 
 \section{Methods}
-\subsection{ArSAS baseline reproduction}
-The model is
-\path{aubmindlab/bert-base-arabertv02-twitter}, with maximum
-sequence length 128, learning rate \(2\times10^{-5}\), per-device batch size
-16, gradient accumulation 2, two epochs, and training seed 25. The split
-uses random state 42. The Trainer selects the best checkpoint by
-macro-F1 with \texttt{load\_best\_model\_at\_end=True}; in the source
-notebook, its evaluation dataset is the held-out test split. An audit of
-the downloaded archive observed 34 distinct texts on both sides of this
-unstratified split. The original saved notebook output reports 994 steps,
-452.7484 seconds (about 7 minutes 33 seconds), and evaluation loss increasing
-from 0.535294 to 0.538277. A separate claimed T4 run (runtime 794.574\,s,
-loss decreasing 0.531969 to 0.529451) has no recovered \texttt{trainer\_state.json}
-and is labelled unverified; it is listed separately in Table~\ref{tab:beforeafter}.
+\subsection{ArSAS source protocol}
+The source notebook's regular-training section selects ArSAS and
+\path{aubmindlab/bert-base-arabertv02-twitter}. It uses an unstratified
+80/20 split with \texttt{random\_state=42} on 19,897 records, producing
+15,917 training records and 3,980 held-out records. Tokenization uses
+fixed-length padding at a maximum sequence length of 128. Training uses
+learning rate \(2\times10^{-5}\), two epochs, and training seed 25. The
+saved reference configuration uses per-device batch size 16 and gradient
+accumulation 2, for an effective training batch size of 32. The Trainer
+sets \texttt{load\_best\_model\_at\_end=True} and selects the checkpoint by
+macro-F1 on the held-out split.
 
-The source reproduction notebook constructs
+An audit of the downloaded archive, SHA-256
+\texttt{1d517bfd\allowbreak df2fb766\allowbreak ab6ca2bc\allowbreak
+98a816f1\allowbreak 339e68d7\allowbreak bb04d281\allowbreak
+959358d8\allowbreak e015d8f1},
+observed 34 distinct texts on both sides of this split. That overlap is a
+limitation of the original split: the same text can contribute both to
+training and to the held-out scores that select the checkpoint.
+
+The original saved notebook output is the verified reference for this
+procedure. It reports 994 steps, 452.7484 seconds, and evaluation loss
+increasing from 0.535294 to 0.538277. A separate claimed T4 run, with
+runtime 794.574\,s and loss moving from 0.531969 to 0.529451, has no
+recovered \texttt{trainer\_state.json}.
+The reproduction notebook
+\texttt{examples/\allowbreak Text\_Classification\_with\_\allowbreak AraBERT\_repro.ipynb}
+is prepared for one new unstratified run of this protocol. That run has not
+been verified, and the notebook did not generate the archived scores. A
+local Apple MPS diagnostic used a stratified 80/20 split with the same
+random state, so its test partition differs from the source protocol.
+Table~\ref{tab:beforeafter} keeps these three records separate.
+
+The source notebook constructs
 \texttt{ArabertPreprocessor(model\_name)}. In the pinned implementation, the
 Twitter checkpoint defaults to keeping emojis and does not enable Farasa
 segmentation. The utility also removes HTML markup, replaces URLs, email
@@ -221,15 +256,19 @@ The new script uses a deterministic, stratified split with 80\% training,
 10\% validation, and 10\% test data (seed 25 by default). It creates the
 test split first and then validation from the remaining training portion.
 Both AraBERT and the TF-IDF classifier receive exactly these same rows.
-Validation data is separate from the test set. The test set is evaluated
-after training and is not used to select the AraBERT checkpoint.
+Validation data is separate from the test set. The AraBERT checkpoint is
+selected on validation macro-F1, and the test split is scored after training.
 
 AraBERT uses the same Twitter checkpoint, 128-token limit, \(2\times10^{-5}\)
 learning rate, and two-epoch starting configuration as the documented
-baseline. The local Apple MPS run used per-device batch size 4 and gradient
-accumulation 8 to avoid an out-of-memory failure at batch size 16; the
-effective batch size remained 32. It ran with Python 3.13.18, PyTorch
-2.15.0, Transformers 4.51.3, and scikit-learn 1.9.1; CUDA was unavailable.
+baseline. The archived Apple MPS run used per-device batch size 4 and gradient
+accumulation 8, so the effective batch size remained 32. It ran with Python
+3.13.18, PyTorch 2.15.0, Transformers 4.51.3, and scikit-learn 1.9.1; CUDA
+was unavailable. Those measurements were produced by
+\texttt{examples/tier1\_ajgt.py} and archived on 2026-12-06. Later edits to
+the ArSAS reproduction notebook, and provenance fields added after that
+date, did not generate \texttt{results/ajgt/} or
+\texttt{results/arsas/mps/results.json}.
 The script selected the checkpoint by validation macro-F1 with
 \texttt{load\_best\_model\_at\_end=True}. The TF-IDF baseline uses word
 unigrams and bigrams, a maximum of 50,000 features, sublinear term
@@ -258,26 +297,10 @@ The audit table in Table~\ref{tab:ajgt-split} is populated from
 \texttt{results.json}; it must not be filled from the repository's stated
 corpus size alone. For any future change to cleaning, duplicate treatment,
 or class weighting, record the change and rationale, and preserve the same
-rows for both models.
-
-\subsection{Reproduction command}
-After installing the compatible project dependencies and obtaining the
-AJGT spreadsheet under its repository license, reproduce the local run with:
-\begin{verbatim}
-cd /path/to/ITML601-Project-arabert
-python -m pip install \
-  -r examples/tier1-requirements.txt
-python examples/tier1_ajgt.py \
-  --data-path /path/to/AJGT.xlsx \
-  --output-dir results \
-  --batch-size 4 \
-  --gradient-accumulation-steps 8
-\end{verbatim}
-The data path and output path are explicit so that neither the dataset nor
-tweet-level error samples are silently added to the repository. The script
-records the seed, split sizes, preprocessing settings, model configuration,
-runtime, and metrics in \texttt{results.json}; it also writes one confusion
-matrix per model and \texttt{test\_error\_examples.csv}.
+rows for both models. The script writes the seed, split sizes, preprocessing
+settings, and metrics to \texttt{results.json}. The AJGT workbook and
+tweet-level error text stay outside the repository. The command and data
+path are documented in the project README.
 
 \section{Delta from Baseline}
 The following changes distinguish this project from the upstream AraBERT
@@ -320,9 +343,10 @@ loaders, cross-validation, and ensemble sections. &
 Limit the run to the requested baseline and reduce unnecessary setup. \\
 Compute &
 The saved reference run used a Tesla P100. &
-The reproduced run hardware is unverified (T4 log not recovered); the
-original saved notebook output is the verified ArSAS reference. &
-Record hardware when a new run is made; do not assert T4 hardware without log. \\
+The reproduction notebook is prepared and has not been trained. The archived
+notebook output remains the ArSAS reference. The claimed T4 log was not
+recovered. &
+Keep the archived reference separate from an unverified rerun. \\
 Evaluation &
 ArSAS uses an 80/20 split, and the held-out split is evaluated each epoch
 and used for checkpoint selection. &
@@ -367,11 +391,11 @@ Align the submission with the project brief and rubric. \\
 \toprule
 Experiment & Model/data & Macro-F1 & Accuracy & Status \\
 \midrule
-Source reference, epoch 1 & AraBERT / ArSAS & 0.648462 & 0.799749 & Archived notebook output \\
-Source reference, epoch 2 & AraBERT / ArSAS & 0.654498 & 0.797487 & Archived notebook output \\
-Claimed T4, epoch 1 & AraBERT / ArSAS & 0.625869 & 0.800000 & Unverified; log missing \\
-Claimed T4, epoch 2 & AraBERT / ArSAS & 0.646494 & 0.797487 & Unverified; log missing \\
-MPS diagnostic & AraBERT / ArSAS & 0.672266 & 0.804271 & Supported by JSON; different test split \\
+Source reference, epoch 1 & AraBERT / ArSAS & 0.648462 & 0.799749 & Archived output \\
+Source reference, epoch 2 & AraBERT / ArSAS & 0.654498 & 0.797487 & Archived output \\
+Claimed T4, epoch 1 & AraBERT / ArSAS & 0.625869 & 0.800000 & Unverified; no log \\
+Claimed T4, epoch 2 & AraBERT / ArSAS & 0.646494 & 0.797487 & Unverified; no log \\
+MPS diagnostic & AraBERT / ArSAS & 0.672266 & 0.804271 & Stratified split \\
 Tier 1 & AraBERT / AJGT & 0.944417 & 0.944444 & Completed, epoch 2 \\
 Tier 1 & TF-IDF + LR, \(C=30\) (val-tuned) / AJGT & 0.872187 & 0.872222 & Completed \\
 \bottomrule
@@ -379,18 +403,22 @@ Tier 1 & TF-IDF + LR, \(C=30\) (val-tuned) / AJGT & 0.872187 & 0.872222 & Comple
 \end{table*}
 
 \section{Results}
-\subsection{ArSAS reproduction}
-Table~\ref{tab:beforeafter} separates the original saved notebook output
-(the verified reference) from the unverified claimed T4 run whose log was
-not recovered. The original saved output reports epoch-1 macro-F1 0.648462
+Table~\ref{tab:beforeafter} places the ArSAS records and the AJGT comparison
+in one view. They use different datasets, label sets, and splits. The AJGT
+rows are the Tier 1 comparison. They are a separate experiment from the
+ArSAS reference.
+\subsection{ArSAS reference}
+Table~\ref{tab:beforeafter} separates the original saved notebook output,
+which is the verified reference, from the claimed T4 run whose log was not
+recovered. The original saved output reports epoch-1 macro-F1 0.648462
 and accuracy 0.799749, and epoch-2 macro-F1 0.654498 and accuracy 0.797487;
 evaluation loss increases from 0.535294 to 0.538277 over 994 steps in
 452.7484 seconds (about 7 minutes 33 seconds). The claimed T4 figures
 (epoch-2 macro-F1 0.646494, loss decreasing 0.531969 to 0.529451,
 794.574\,s runtime) are retained in the table with an unverified label;
 a coincident accuracy value does not confirm the run. The separate Apple
-MPS diagnostic used the stratified 80/20 split (different from the source
-protocol) and is listed as a diagnostic, not a reproduction. No multi-seed
+MPS diagnostic used the stratified 80/20 split, which differs from the source
+protocol, and is reported only as that diagnostic. No multi-seed
 estimate is available for the ArSAS run.
 
 \subsection{AJGT Tier 1}
@@ -462,7 +490,8 @@ confidence interval [0.016667, 0.127778]. The exact two-sided McNemar test
 was performed on the paired correctness outcomes: AraBERT correct/TF-IDF
 correct was 150, AraBERT correct/TF-IDF incorrect was 20, AraBERT
 incorrect/TF-IDF correct was 7, and both incorrect was 3; the exact
-p-value was 0.019157.
+p-value was 0.019157. The test is the exact binomial form of McNemar's
+test for two classifiers evaluated on the same items \cite{dietterich1998}.
 
 Across five fixed-split seeds (25--29), AraBERT mean test macro-F1 was
 0.945528 with sample standard deviation 0.006094, and mean accuracy was
@@ -471,20 +500,29 @@ was deterministic across these seeds, with test macro-F1 0.872187 and
 accuracy 0.872222 in every seed.
 
 \section{Error Analysis}
-The Apple MPS ArSAS result is a stratified diagnostic, not a reproduction of
-the source split and not a substitute for the missing T4 log. It used Apple MPS with
+The Apple MPS ArSAS result is a stratified diagnostic. Its split differs
+from the source notebook, and it is separate from the unrecovered T4 log. It used Apple MPS with
 PyTorch 2.15.0 and Transformers 4.51.3, batch 4, gradient accumulation 8,
 and the held-out test set as the Trainer evaluation dataset. It reached
 accuracy 0.804271 and macro-F1 0.672266. The per-class support and F1 values
 were Mixed 244/0.2255, Negative 1477/0.8452, Neutral 1379/0.8544, and
-Positive 880/0.7640. The row-ordered confusion matrix
-\(\begin{bmatrix}
-38 & 140 & 18 & 48\\
-32 & 1305 & 75 & 65\\
-2 & 98 & 1188 & 91\\
-21 & 68 & 121 & 670
-\end{bmatrix}\)
-uses Mixed, Negative, Neutral, and Positive for both rows and columns.
+Positive 880/0.7640. Rows of the confusion matrix below are true
+classes and columns are predicted classes, in the order Mixed,
+Negative, Neutral, Positive.
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrr}
+\toprule
+True class & Mixed & Negative & Neutral & Positive \\
+\midrule
+Mixed & 38 & 140 & 18 & 48 \\
+Negative & 32 & 1305 & 75 & 65 \\
+Neutral & 2 & 98 & 1188 & 91 \\
+Positive & 21 & 68 & 121 & 670 \\
+\bottomrule
+\end{tabular}
+\end{center}
 The model most often confused Mixed with Negative (140 examples), and also
 confused Mixed with Positive (48) and Neutral (18). Mixed had recall
 0.1557, substantially below the other classes.
@@ -498,10 +536,12 @@ human-reviewed. A blank two-reviewer sheet records agreement, disagreement,
 and adjudication, and every row is still \texttt{pending\_human\_review}.
 
 The preliminary primary-category counts are context dependency 15, negation
-7, ambiguous sentiment 6, sarcasm 1, and other/uncertain 1. No preliminary
-label was dialect-only. The TF-IDF-only errors are mostly context dependency
-or negation. The AraBERT-only errors are mostly ambiguous sentiment. These
-counts describe the automatic pass only.
+7, ambiguous sentiment 6, sarcasm 1, and other/uncertain 1. No primary
+automatic category is dialect alone, although dialect appears as a secondary
+automatic label on some rows. Twelve of the fifteen context-dependency
+labels, and six of the seven negation labels, are TF-IDF-only errors. Four
+of the six ambiguous-sentiment labels are AraBERT-only errors. These counts
+describe the automatic pass only.
 
 \begin{table*}[t]
 \centering
@@ -516,9 +556,9 @@ counts describe the automatic pass only.
 Primary category & Automatic count & Where it appears &
 Status \\
 \midrule
-Context dependency & 15 & Mostly TF-IDF-only errors & Preliminary \\
-Negation & 7 & Mostly TF-IDF-only errors & Preliminary \\
-Ambiguous sentiment & 6 & Mostly AraBERT-only errors & Preliminary \\
+Context dependency & 15 & 12 of 15 are TF-IDF-only & Preliminary \\
+Negation & 7 & 6 of 7 are TF-IDF-only & Preliminary \\
+Ambiguous sentiment & 6 & 4 of 6 are AraBERT-only & Preliminary \\
 Sarcasm & 1 & One automatic label & Preliminary \\
 Other / uncertain & 1 & One automatic label & Preliminary \\
 \bottomrule
@@ -558,17 +598,10 @@ privacy expectations or make every secondary use appropriate. The report
 does not include the dataset archives, user identifiers, or a full list of
 posts. Error samples should use AraBERT-preprocessed text, which replaces
 URLs, email addresses, and mentions; this does not guarantee that a
-remaining passage cannot be searched to identify its author. Do not publish
-long verbatim excerpts, attempt re-identification, or use these models to
-infer traits about individual tweet authors. The unstratified ArSAS split
-also places 34 distinct texts in both train and test, and the source
-notebook then uses that held-out split to select the checkpoint. AJGT's
-seed-25 test has 10 AraBERT errors and 23 TF-IDF errors. The five-seed
-numbers measure stability on one fixed split, not across redrawn splits.
-The project has no demographic fairness evidence, and dialect results do
-not generalize beyond the tweets that were evaluated. AraBERT's original
-pretraining corpus may overlap these tweets; that overlap was not measured.
-The 30 AJGT error categories remain a preliminary automatic analysis.
+remaining passage cannot be searched to identify its author. Publishing
+long verbatim excerpts, attempting re-identification, or using these models
+to infer traits of individual authors would go beyond the educational use
+of the corpora.
 
 No explicit open-source license or open redistribution terms for ArSAS
 were identified on its official resources or download page when checked on
@@ -591,13 +624,18 @@ deploy it for surveillance or moderation without a separate legal, ethical,
 and technical review, documented consent, and meaningful human oversight.
 
 \section{Threats to Validity and Reproducibility}
-The most important validity concern is test-set reuse in the ArSAS source
-notebook: it passes the held-out split as the Trainer evaluation dataset and
-uses those scores to choose a checkpoint. Consequently, the ArSAS scores
-are reproduction evidence, not an untouched test estimate. The AJGT run
-corrects this procedure by choosing on validation and evaluating test after
+The main validity concern for ArSAS is test-set reuse: the source notebook
+passes the held-out split to the Trainer and uses those scores to choose a
+checkpoint. The ArSAS scores are therefore evidence about that procedure,
+including its use of the held-out split for model selection. The same
+split also places 34 distinct texts in both partitions, so identical wording
+can influence both fitting and checkpoint selection. The AJGT run selects
+the checkpoint on validation macro-F1 and evaluates the test split after
 training. The seed-25 paired tests use one split. The five-seed summary
-uses that same fixed split and does not vary it.
+uses that same fixed split and redraws only the training seed. A
+pretraining-corpus overlap with these tweets was not measured. The local
+AJGT workbook's byte identity with the pinned source revision was not
+independently verified.
 
 The original saved notebook output and the unverified claimed T4 run differ
 in reported loss trajectory and runtime; without the T4 log, hardware
@@ -618,10 +656,12 @@ Any tuning, data cleaning, duplicate handling, or class reweighting must be
 recorded as another delta and applied consistently where appropriate.
 
 \section{Conclusion}
-The original saved ArSAS notebook output (the verified reference) reports
-epoch-2 macro-F1 0.654498 and accuracy 0.797487. A claimed T4 reproduction
-(epoch-2 macro-F1 0.646494) has no recovered log and is listed as
-unverified. A single archived run does not establish run-to-run stability.
+The project audits the AraBERT ArSAS example, prepares a reproduction
+notebook for the original unstratified protocol, and leaves that comparable
+rerun unverified. The original saved notebook output remains the reference
+and reports epoch-2 macro-F1 0.654498 and accuracy 0.797487. A claimed T4
+rerun, with epoch-2 macro-F1 0.646494, has no recovered log. One archived
+notebook output does not establish run-to-run stability for ArSAS.
 The report now distinguishes the pinned AraBERT code and its AUB
 Software License Agreement from the project fork and dataset licenses.
 The AJGT Tier 1 experiment uses a common stratified split, explicit
@@ -635,24 +675,64 @@ confidence intervals excluding zero, and the exact McNemar p-value is
 error categories are a preliminary automatic analysis, not a completed
 human review.
 
+\section*{Acknowledgment}
+A generative writing assistant was used to check this report against the
+archived result files and to revise organization and wording. The authors
+are responsible for the experimental design, the reported numbers, and the
+interpretations.
+
 \begin{thebibliography}{99}
 
 \bibitem{antoun2020arabert}
 W. Antoun, F. Baly, and H. Hajj, ``AraBERT: Transformer-based model for
-Arabic language understanding,'' in \emph{Proceedings of the 4th Workshop
-on Open-Source Arabic Corpora and Processing Tools (OSACT)}, LREC, 2020.
-\url{https://arxiv.org/abs/2003.00104}
+Arabic language understanding,'' in \emph{Proc. 4th Workshop on Open-Source
+Arabic Corpora and Processing Tools (OSACT)}, LREC, Marseille, France,
+May 2020, pp. 9--15.
+
+\bibitem{devlin2019bert}
+J. Devlin, M.-W. Chang, K. Lee, and K. Toutanova, ``BERT: Pre-training of
+deep bidirectional transformers for language understanding,'' in
+\emph{Proc. NAACL-HLT}, Minneapolis, MN, USA, 2019, pp. 4171--4186.
+
+\bibitem{abdulmageed2021marbert}
+M. Abdul-Mageed, A. Elmadany, and E. M. B. Nagoudi, ``ARBERT \& MARBERT:
+Deep bidirectional transformers for Arabic,'' in \emph{Proc. 59th Annu.
+Meeting Assoc. Comput. Linguistics and 11th Int. Joint Conf. Natural
+Language Process. (Vol. 1: Long Papers)}, 2021, pp. 7088--7105.
+
+\bibitem{abdulmageed2014samar}
+M. Abdul-Mageed, M. Diab, and S. K\"ubler, ``SAMAR: Subjectivity and
+sentiment analysis for Arabic social media,'' \emph{Computer Speech \&
+Language}, vol. 28, no. 1, pp. 20--37, 2014.
 
 \bibitem{arsas}
-A. Elmadany, H. Mubarak, and W. Magdy, ``ArSAS: An Arabic speech-act and
-sentiment corpus of tweets,'' in \emph{Proceedings of the Third Workshop
-on Open-Source Arabic Corpora and Processing Tools (OSACT3)}, LREC, 2018.
-\url{https://homepages.inf.ed.ac.uk/wmagdy/resources.htm}
+A. A. Elmadany, H. Mubarak, and W. Magdy, ``ArSAS: An Arabic speech-act and
+sentiment corpus of tweets,'' in \emph{Proc. 3rd Workshop on Open-Source
+Arabic Corpora and Processing Tools (OSACT3)}, LREC, Miyazaki, Japan,
+May 2018.
 
 \bibitem{ajgtpaper}
 K. M. Alomari, H. M. ElSherif, and K. Shaalan, ``Arabic tweets sentimental
-analysis using machine learning,'' pp. 602--610, Springer, 2017,
+analysis using machine learning,'' in \emph{Advances in Artificial
+Intelligence: From Theory to Practice (IEA/AIE 2017)}, Lecture Notes in
+Computer Science, vol. 10350. Springer, 2017, pp. 602--610,
 doi: 10.1007/978-3-319-60042-0\_66.
+
+\bibitem{salton1988}
+G. Salton and C. Buckley, ``Term-weighting approaches in automatic text
+retrieval,'' \emph{Information Processing \& Management}, vol. 24, no. 5,
+pp. 513--523, 1988.
+
+\bibitem{wang2012baselines}
+S. Wang and C. D. Manning, ``Baselines and bigrams: Simple, good sentiment
+and topic classification,'' in \emph{Proc. 50th Annu. Meeting Assoc.
+Comput. Linguistics (Vol. 2: Short Papers)}, Jeju Island, Korea, 2012,
+pp. 90--94.
+
+\bibitem{dietterich1998}
+T. G. Dietterich, ``Approximate statistical tests for comparing supervised
+classification learning algorithms,'' \emph{Neural Computation}, vol. 10,
+no. 7, pp. 1895--1923, 1998.
 
 \bibitem{arabertrepo}
 AUB MIND Lab, \emph{AraBERT repository}, pinned commit
@@ -665,9 +745,9 @@ AUB MIND Lab, \emph{AraBERT repository}, pinned commit
 \bibitem{fork}
 H. A. H. Hasan, A. Alasfoor, and S. M. Aqeel, \emph{ITML601-Project-arabert
 fork}. AJGT metrics were produced at commit
-\texttt{8760ddb460202dd610e2444724b7a03bd769a5b5}. This report corrects the
-narrative after commit
-\texttt{736e944d18de06abeafef33f608827bb108b426d}.
+\texttt{8760ddb460202dd610e2444724b7a03bd769a5b5}. This report supersedes
+the narrative at commit
+\texttt{94a44153d0255cbd7c778a71d16982cfd208a035}.
 \url{https://github.com/FearLess93/ITML601-Project-arabert}
 
 \bibitem{ajgtrepo}
