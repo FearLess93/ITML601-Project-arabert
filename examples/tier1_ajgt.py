@@ -10,8 +10,12 @@ from __future__ import annotations
 import argparse
 import copy
 import csv
+import hashlib
 import json
+import platform
+import subprocess
 import sys
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any
 
@@ -90,7 +94,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--export-errors-full",
         action="store_true",
-        help="Export every test misclassification with text to a local-only CSV.",
+        help=(
+            "Export every test misclassification once: a text-free public CSV "
+            "and a separate private text CSV that must not be committed."
+        ),
     )
     return parser.parse_args()
 
@@ -497,9 +504,20 @@ def run_arabert(
     best_validation_row = max(
         validation_history, key=lambda row: row["eval_macro_f1"]
     )
+    if getattr(trainer, "optimizer", None) is not None:
+        optimizer_name = type(trainer.optimizer).__name__
+    else:
+        optimizer_name = getattr(training_args, "optim", None)
+    if getattr(trainer, "lr_scheduler", None) is not None:
+        scheduler_name = type(trainer.lr_scheduler).__name__
+    else:
+        scheduler_name = getattr(training_args, "lr_scheduler_type", None)
     result = {
         "configuration": {
             "model": args.model_name,
+            "model_revision": getattr(
+                getattr(model, "config", None), "_commit_hash", None
+            ),
             "max_length": args.max_length,
             "learning_rate": args.learning_rate,
             "epochs": args.epochs,
@@ -508,6 +526,12 @@ def run_arabert(
             "best_checkpoint": trainer.state.best_model_checkpoint,
             "best_validation_macro_f1": trainer.state.best_metric,
             "best_epoch": best_validation_row.get("epoch"),
+            "optimizer": None if optimizer_name is None else str(optimizer_name),
+            "learning_rate_scheduler": (
+                None if scheduler_name is None else str(scheduler_name)
+            ),
+            "training_arguments": effective_training_arguments(training_args),
+            "checkpoint_selection": "validation macro-F1; test evaluated afterward",
         },
         "validation": score_predictions(
             validation["label"].tolist(), validation_predictions, labels
@@ -526,6 +550,266 @@ def run_arabert(
         limit=args.max_error_examples,
     )
     return result, errors, test_predictions
+
+
+PREDICTION_FIELDS = ["row_id", "true_label", "arabert_pred", "tfidf_pred"]
+PUBLIC_ERROR_FIELDS = [
+    "row_id",
+    "true_label",
+    "arabert_pred",
+    "tfidf_pred",
+    "error_category",
+]
+PRIVATE_TEXT_FIELDS = ["row_id", "text"]
+DATASET_PINNED_REVISION = "19f8d21a400ee23d519ee71c59e556687e72f927"
+TRAINING_ARGUMENT_KEYS = (
+    "learning_rate",
+    "per_device_train_batch_size",
+    "per_device_eval_batch_size",
+    "gradient_accumulation_steps",
+    "num_train_epochs",
+    "eval_strategy",
+    "save_strategy",
+    "logging_strategy",
+    "load_best_model_at_end",
+    "metric_for_best_model",
+    "greater_is_better",
+    "seed",
+    "data_seed",
+    "fp16",
+    "bf16",
+    "warmup_steps",
+    "weight_decay",
+    "lr_scheduler_type",
+    "optim",
+    "output_dir",
+    "report_to",
+)
+
+
+def write_prediction_csv(
+    path: Path,
+    test: pd.DataFrame,
+    arabert_predictions: list[str],
+    tfidf_predictions: list[str],
+) -> None:
+    """Write paired predictions with no raw or processed text columns."""
+    with path.open("w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=PREDICTION_FIELDS)
+        writer.writeheader()
+        for row_index, (truth, arabert_pred, tfidf_pred) in enumerate(
+            zip(test["label"].tolist(), arabert_predictions, tfidf_predictions)
+        ):
+            writer.writerow(
+                {
+                    "row_id": int(test.iloc[row_index]["source_row"]),
+                    "true_label": truth,
+                    "arabert_pred": arabert_pred,
+                    "tfidf_pred": tfidf_pred,
+                }
+            )
+
+
+def iter_misclassified_rows(
+    split: pd.DataFrame,
+    arabert_predictions: list[str],
+    tfidf_predictions: list[str],
+):
+    """Yield each row missed by at least one model, once, in split order."""
+    seen: set[int] = set()
+    for row_index, row in split.reset_index(drop=True).iterrows():
+        truth = str(row["label"])
+        arabert_pred = arabert_predictions[row_index]
+        tfidf_pred = tfidf_predictions[row_index]
+        if truth == arabert_pred and truth == tfidf_pred:
+            continue
+        row_id = int(row["source_row"])
+        if row_id in seen:
+            continue
+        seen.add(row_id)
+        if arabert_pred != truth and tfidf_pred != truth:
+            error_category = "both_wrong"
+        elif arabert_pred != truth:
+            error_category = "arabert_only_wrong"
+        else:
+            error_category = "tfidf_only_wrong"
+        yield {
+            "row_id": row_id,
+            "text": str(row["text"]),
+            "true_label": truth,
+            "arabert_pred": arabert_pred,
+            "tfidf_pred": tfidf_pred,
+            "error_category": error_category,
+        }
+
+
+def write_error_exports(
+    output_dir: Path,
+    split: pd.DataFrame,
+    arabert_predictions: list[str],
+    tfidf_predictions: list[str],
+) -> tuple[Path, Path]:
+    """Write a text-free annotation file and a gitignored private text file."""
+    public_path = output_dir / "error_annotation_public.csv"
+    private_path = output_dir / "error_text_private.csv"
+    rows = list(iter_misclassified_rows(split, arabert_predictions, tfidf_predictions))
+    with public_path.open("w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=PUBLIC_ERROR_FIELDS)
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({key: row[key] for key in PUBLIC_ERROR_FIELDS})
+    with private_path.open("w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=PRIVATE_TEXT_FIELDS)
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({key: row[key] for key in PRIVATE_TEXT_FIELDS})
+    return public_path, private_path
+
+
+def aggregate_seed_runs(per_seed_runs: list[dict[str, Any]]) -> dict[str, Any]:
+    """Mean and sample standard deviation across completed seeds."""
+    aggregate: dict[str, Any] = {}
+    for model_name in ("tfidf_logistic_regression", "arabert"):
+        macro_f1 = [
+            run["models"][model_name]["test"]["macro_f1"] for run in per_seed_runs
+        ]
+        accuracy = [
+            run["models"][model_name]["test"]["accuracy"] for run in per_seed_runs
+        ]
+        aggregate[model_name] = {
+            "macro_f1": {
+                "mean": float(np.mean(macro_f1)),
+                "std": float(np.std(macro_f1, ddof=1)),
+                "std_definition": (
+                    "sample standard deviation (n-1) across completed seeds"
+                ),
+                "per_seed": macro_f1,
+            },
+            "accuracy": {
+                "mean": float(np.mean(accuracy)),
+                "std": float(np.std(accuracy, ddof=1)),
+                "std_definition": (
+                    "sample standard deviation (n-1) across completed seeds"
+                ),
+                "per_seed": accuracy,
+            },
+        }
+    return aggregate
+
+
+def distribution_version(name: str) -> str | None:
+    try:
+        return version(name)
+    except PackageNotFoundError:
+        return None
+
+
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as file:
+        for chunk in iter(lambda: file.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def git_provenance(root: Path) -> dict[str, Any]:
+    def capture(*args: str) -> str | None:
+        completed = subprocess.run(
+            ["git", "-C", str(root), *args],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if completed.returncode != 0:
+            return None
+        return completed.stdout.strip()
+
+    porcelain = capture("status", "--porcelain")
+    return {
+        "commit": capture("rev-parse", "HEAD"),
+        "dirty": None if porcelain is None else bool(porcelain),
+    }
+
+
+def hardware_provenance() -> dict[str, str | None]:
+    if torch.cuda.is_available():
+        return {
+            "accelerator": "cuda",
+            "hardware_model": torch.cuda.get_device_name(0),
+        }
+    if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+        return {
+            "accelerator": "mps",
+            "hardware_model": platform.processor() or platform.machine(),
+        }
+    cpu_model = None
+    cpuinfo = Path("/proc/cpuinfo")
+    if cpuinfo.is_file():
+        for line in cpuinfo.read_text(encoding="utf-8", errors="replace").splitlines():
+            if line.lower().startswith("model name"):
+                cpu_model = line.split(":", 1)[1].strip()
+                break
+    return {
+        "accelerator": "cpu",
+        "hardware_model": cpu_model or platform.processor() or platform.machine(),
+    }
+
+
+def effective_training_arguments(training_args: Any) -> dict[str, Any]:
+    recorded = {}
+    for key in TRAINING_ARGUMENT_KEYS:
+        if hasattr(training_args, key):
+            recorded[key] = getattr(training_args, key)
+    return recorded
+
+
+def build_provenance(
+    args: argparse.Namespace,
+    model_revision: str | None,
+    training_arguments: dict[str, Any] | None,
+    optimizer: str | None,
+    scheduler: str | None,
+    split_seed: int,
+    training_seed: int,
+) -> dict[str, Any]:
+    """Provenance for a new run. Missing historical facts stay explicit nulls."""
+    hardware = hardware_provenance()
+    return {
+        "dataset": {
+            "name": "AJGT",
+            "source_repository": DATASET_REPOSITORY,
+            "pinned_revision": DATASET_PINNED_REVISION,
+            "local_sha256": file_sha256(args.data_path),
+            "checksum_verified_against_pinned_source": False,
+        },
+        "model": {
+            "name": args.model_name,
+            "resolved_revision": model_revision,
+        },
+        "runtime": {
+            "python": sys.version,
+            "torch": torch.__version__,
+            "transformers": transformers.__version__,
+            "accelerate": distribution_version("accelerate"),
+            "numpy": np.__version__,
+            "scikit_learn": sklearn.__version__,
+            "pandas": pd.__version__,
+            **hardware,
+        },
+        "git": git_provenance(PROJECT_ROOT),
+        "executed_command": list(sys.argv),
+        "effective_training_arguments": training_arguments,
+        "optimizer": optimizer,
+        "learning_rate_scheduler": scheduler,
+        "split_seed": split_seed,
+        "training_seed": training_seed,
+        "pending_until_evidence_exists": [
+            "Verification of the local AJGT workbook against the pinned source revision",
+            "Original AraBERT checkpoint revision for archived runs",
+            "Original runtime metadata for archived runs",
+            "Instructor approval of AJGT archived in this repository",
+        ],
+    }
 
 
 def main() -> None:
@@ -599,61 +883,26 @@ def main() -> None:
             writer.writerows(error_rows)
 
         if args.save_predictions:
-            with (seed_output_dir / "test_predictions.csv").open(
-                "w", newline="", encoding="utf-8"
-            ) as file:
-                writer = csv.DictWriter(
-                    file,
-                    fieldnames=[
-                        "row_id",
-                        "true_label",
-                        "arabert_pred",
-                        "tfidf_pred",
-                    ],
-                )
-                writer.writeheader()
-                for row_index, (truth, arabert_pred, tfidf_pred) in enumerate(
-                    zip(
-                        test["label"].tolist(),
-                        arabert_predictions,
-                        tfidf_predictions,
-                    )
-                ):
-                    writer.writerow(
-                        {
-                            "row_id": int(test.iloc[row_index]["source_row"]),
-                            "true_label": truth,
-                            "arabert_pred": arabert_pred,
-                            "tfidf_pred": tfidf_pred,
-                        }
-                    )
-            print(
-                "Saved prediction pairs without text to "
-                f"{seed_output_dir / 'test_predictions.csv'}"
-            )
-
-        if args.export_errors_full:
-            full_error_rows = collect_full_error_examples(
+            prediction_path = seed_output_dir / "test_predictions.csv"
+            write_prediction_csv(
+                prediction_path,
                 test,
                 arabert_predictions,
                 tfidf_predictions,
             )
-            full_error_path = seed_output_dir / "full_error_examples.csv"
-            with full_error_path.open("w", newline="", encoding="utf-8") as file:
-                fields = [
-                    "row_id",
-                    "text",
-                    "true_label",
-                    "arabert_pred",
-                    "tfidf_pred",
-                    "category",
-                ]
-                writer = csv.DictWriter(file, fieldnames=fields)
-                writer.writeheader()
-                writer.writerows(full_error_rows)
+            print(f"Saved prediction pairs without text to {prediction_path}")
+
+        if args.export_errors_full:
+            public_path, private_path = write_error_exports(
+                seed_output_dir,
+                test,
+                arabert_predictions,
+                tfidf_predictions,
+            )
             print(
                 "WARNING: "
-                f"{full_error_path} contains tweet text and must NOT be committed."
+                f"{private_path.name} contains tweet text and must NOT be committed. "
+                f"The text-free annotation file is {public_path.name}."
             )
 
         split_sizes = {
@@ -700,32 +949,17 @@ def main() -> None:
         }
         per_seed_runs.append(run_result)
 
-    aggregate = None
-    if len(per_seed_runs) > 1:
-        aggregate = {}
-        for model_name in ("tfidf_logistic_regression", "arabert"):
-            macro_f1 = [
-                run["models"][model_name]["test"]["macro_f1"]
-                for run in per_seed_runs
-            ]
-            accuracy = [
-                run["models"][model_name]["test"]["accuracy"]
-                for run in per_seed_runs
-            ]
-            aggregate[model_name] = {
-                "macro_f1": {
-                    "mean": float(np.mean(macro_f1)),
-                    "std": float(np.std(macro_f1, ddof=1)),
-                    "std_definition": "sample standard deviation (n-1) across completed seeds",
-                    "per_seed": macro_f1,
-                },
-                "accuracy": {
-                    "mean": float(np.mean(accuracy)),
-                    "std": float(np.std(accuracy, ddof=1)),
-                    "std_definition": "sample standard deviation (n-1) across completed seeds",
-                    "per_seed": accuracy,
-                },
-            }
+    aggregate = aggregate_seed_runs(per_seed_runs) if len(per_seed_runs) > 1 else None
+    first_arabert = per_seed_runs[0]["models"]["arabert"]["configuration"]
+    provenance = build_provenance(
+        args,
+        model_revision=first_arabert.get("model_revision"),
+        training_arguments=first_arabert.get("training_arguments"),
+        optimizer=first_arabert.get("optimizer"),
+        scheduler=first_arabert.get("learning_rate_scheduler"),
+        split_seed=per_seed_runs[0]["split_seed"],
+        training_seed=per_seed_runs[0]["model_seed"],
+    )
 
     results = {
         "dataset": {
@@ -773,6 +1007,7 @@ def main() -> None:
         "models": per_seed_runs[0]["models"],
         "runs": per_seed_runs,
         "aggregate": aggregate,
+        "provenance": provenance,
     }
     with (args.output_dir / "results.json").open("w", encoding="utf-8") as file:
         json.dump(results, file, ensure_ascii=False, indent=2, default=str)

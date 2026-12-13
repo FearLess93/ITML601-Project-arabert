@@ -84,6 +84,10 @@ target/
 /ArSAS*
 test_error_examples*.csv
 full_error_examples*.csv
+error_text_private.csv
+*_private.csv
+arsas_checkpoints/
+arsas_repro_log.json
 data/
 *.safetensors
 *.pt
