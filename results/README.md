@@ -21,13 +21,14 @@ code-generated and contain no tweet-level text.
 | Artifact | Description | Status |
 |---|---|---|
 | `arsas/mps/results.json` | Stratified MPS diagnostic. Not a source-notebook reproduction. | **Available** |
-| `arsas/evidence_audit.md` | Audit note preserving the unverified T4 claim separately from the archived notebook reference | **Available** |
-| `arsas/t4/` | T4 `trainer_state.json` or log-history export | **Pending — not recovered** |
+| `arsas/evidence_audit.md` | Audit note separating the original notebook reference, the Colab T4 rerun, and the MPS diagnostic | **Available** |
+| `arsas/t4/results.json` | Text-free extract of the Colab T4 notebook log | **Available** |
+| `arsas/t4/Text_Classification_with_AraBERT_repro_t4.ipynb` | Saved Colab T4 notebook. The training-text preview output was removed | **Available** |
 
 | Record | Epoch-2 macro-F1 | Epoch-2 accuracy | Status |
 |---|---:|---:|---|
 | Original saved notebook output | 0.654498 | 0.797487 | Archived reference |
-| Claimed T4 reproduction | 0.646494 | 0.797487 | Unverified; no log |
+| Colab T4 rerun | 0.646494 | 0.797487 | Notebook log archived; different hardware from the reference |
 | Stratified MPS diagnostic | 0.672266 | 0.804271 | JSON archived; different test split |
 
 The MPS diagnostic used a stratified 80/20 split with `random_state=42`,
@@ -35,9 +36,11 @@ batch 4, and gradient accumulation 8, on 3,980 held-out examples. It is not
 interchangeable with the unstratified source protocol. The source notebook
 selects its checkpoint on the held-out split. An audit of the downloaded
 archive observed 34 distinct texts on both sides of that unstratified split.
-The reproduction notebook is prepared for a new unstratified run and has not
-been trained in this correction. The intended package list is not described
-as a verified installed environment until that run completes.
+The Colab T4 notebook completed that unstratified protocol on 2026-12-13
+with Transformers 4.51.3, SentencePiece 0.2.1, and Torch 2.14.1+cu130.
+`examples/Text_Classification_with_AraBERT_repro.ipynb` remains the prepared
+copy in the repository. The executed file is the saved notebook under
+`arsas/t4/`.
 
 ### AJGT — tuned seed 25
 
@@ -76,8 +79,8 @@ be redistributed.
 
 | Placeholder | Producer | Status |
 |---|---|---|
-| ArSAS T4 `trainer_state.json` / log-history | Original ArSAS T4 Colab run | **Pending — log not found** |
-| New unstratified ArSAS reproduction log | `examples/Text_Classification_with_AraBERT_repro.ipynb` | **Pending — training not launched** |
+| ArSAS T4 `trainer_state.json` | Colab download | **Not included.** The saved notebook log is the recovered record. |
+| New unstratified ArSAS reproduction log | Colab copy of the reproduction notebook | **Available** under `arsas/t4/` |
 | AJGT workbook checksum versus pinned source revision `19f8d21` | Local `AJGT.xlsx`, which is not in Git | **Pending** |
 | Original AraBERT checkpoint revision for archived runs | Model load metadata from those runs | **Pending — not recorded** |
 | Original runtime metadata beyond the fields already in archived JSON | Archived run logs | **Pending where absent** |

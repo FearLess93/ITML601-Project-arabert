@@ -1,14 +1,14 @@
 # ArSAS evidence audit
 
-This note preserves earlier numerical claims. It is not a verified training log. No file under `results/arsas/t4/` is a recovered T4 `trainer_state.json`.
+This note keeps the ArSAS records separate. The Colab T4 log is the saved notebook under `results/arsas/t4/`. That download did not include a separate `trainer_state.json`.
 
 | Record | Epoch-2 macro-F1 | Epoch-2 accuracy | Status |
 |---|---:|---:|---|
 | Original saved notebook output | 0.654498 | 0.797487 | Archived reference. This is the verified ArSAS reference. |
-| Claimed T4 reproduction | 0.646494 | 0.797487 | Unverified. The log was not recovered. Do not use these figures as a completed reproduction. |
+| Colab T4 rerun | 0.646494 | 0.797487 | Verified from the saved notebook output in `results/arsas/t4/`. It does not replace the original reference. |
 | Stratified MPS diagnostic | 0.672266 | 0.804271 | Supported by `results/arsas/mps/results.json`. The split is stratified 80/20 with `random_state=42`, so it is not a direct reproduction of the source notebook. |
 
-The claimed T4 run was also described with epoch-1 macro-F1 0.625869, epoch-1 accuracy 0.800000, runtime 794.574 seconds, and evaluation loss moving from 0.531969 to 0.529451. Those details have no archived log.
+The Colab notebook was saved from a Tesla T4 runtime on 2026-12-13. `nvidia-smi` in that notebook names the GPU and is timestamped Sun Dec 13 20:14:20 2026. The printed log history gives epoch-1 macro-F1 0.6258694566915963, accuracy 0.8, and eval loss 0.5319689512252808, then epoch-2 macro-F1 0.6464937354494353, accuracy 0.7974874371859296, and eval loss 0.5294505953788757. The trainer reports 994 steps and `train_runtime` 778.1384 seconds. An earlier note of 794.574 seconds is not in this notebook. The run used the unstratified 80/20 split with `random_state=42`, `padding='max_length'` at length 128, learning rate `2e-5`, seed 25, train batch 16, and gradient accumulation 2. Torch was 2.14.1+cu130 and Transformers 4.51.3. The checkpoint is still selected on the held-out split. On the loaded checkpoint, Mixed F1 was 0.1448 with support 226. The committed notebook omits the cell output that printed training texts. Its SHA-256 is `952776dde856ce7f3fac834ca49dfadc0f9230dd568473ef9a4be174f1129f2f`.
 
 The original saved notebook output reports epoch-1 macro-F1 0.648462, epoch-1 accuracy 0.799749, 994 steps, 452.7484 seconds, and evaluation loss moving from 0.535294 to 0.538277.
 

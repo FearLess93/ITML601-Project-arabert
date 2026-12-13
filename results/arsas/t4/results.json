@@ -1,0 +1,137 @@
+{
+  "record": "Colab Tesla T4 rerun of the unstratified ArSAS protocol",
+  "status": "verified from saved notebook outputs",
+  "does_not_replace": "original saved notebook output (Tesla P100 reference)",
+  "executed": "2026-12-13",
+  "nvidia_smi_timestamp": "Sun Dec 13 20:14:20 2026",
+  "hardware": {
+    "gpu": "Tesla T4",
+    "torch": "2.14.1+cu130",
+    "cuda": "13.0",
+    "python": "3.13"
+  },
+  "packages_installed_before_training": {
+    "transformers": "4.51.3",
+    "sentencepiece": "0.2.1",
+    "tokenizers": "0.21.4",
+    "huggingface_hub": "0.36.2"
+  },
+  "cloned_arabert_commit": "6fcebaebc97844d4b498900daa6314257f22c042",
+  "protocol": {
+    "model": "aubmindlab/bert-base-arabertv02-twitter",
+    "dataset": "ArSAS",
+    "rows": 19897,
+    "train_rows": 15917,
+    "test_rows": 3980,
+    "split": "unstratified 80/20",
+    "random_state": 42,
+    "padding": "max_length",
+    "max_length": 128,
+    "learning_rate": 2e-05,
+    "epochs": 2,
+    "seed": 25,
+    "per_device_train_batch_size": 16,
+    "per_device_eval_batch_size": 128,
+    "gradient_accumulation_steps": 2,
+    "effective_train_batch_size": 32,
+    "fp16": false,
+    "eval_strategy": "epoch",
+    "load_best_model_at_end": true,
+    "metric_for_best_model": "macro_f1",
+    "preprocessor": "ArabertPreprocessor"
+  },
+  "log_history_eval": [
+    {
+      "epoch": 1.0,
+      "eval_loss": 0.5319689512252808,
+      "eval_macro_f1": 0.6258694566915963,
+      "eval_accuracy": 0.8
+    },
+    {
+      "epoch": 1.9969849246231157,
+      "eval_loss": 0.5294505953788757,
+      "eval_macro_f1": 0.6464937354494353,
+      "eval_accuracy": 0.7974874371859296
+    }
+  ],
+  "train_output": {
+    "global_step": 994,
+    "training_loss": 0.5373803182866732,
+    "metrics": {
+      "train_runtime": 778.1384,
+      "train_samples_per_second": 40.91,
+      "train_steps_per_second": 1.277,
+      "total_flos": 2091046883367936.0,
+      "train_loss": 0.5373803182866732,
+      "epoch": 1.9969849246231157
+    }
+  },
+  "loaded_checkpoint_classification_report": {
+    "label_order": [
+      "Positive",
+      "Negative",
+      "Neutral",
+      "Mixed"
+    ],
+    "per_class": {
+      "Positive": {
+        "precision": 0.7386,
+        "recall": 0.7697,
+        "f1": 0.7538,
+        "support": 903
+      },
+      "Negative": {
+        "precision": 0.816,
+        "recall": 0.8822,
+        "f1": 0.8478,
+        "support": 1443
+      },
+      "Neutral": {
+        "precision": 0.8375,
+        "recall": 0.8416,
+        "f1": 0.8395,
+        "support": 1408
+      },
+      "Mixed": {
+        "precision": 0.3281,
+        "recall": 0.0929,
+        "f1": 0.1448,
+        "support": 226
+      }
+    },
+    "confusion_matrix_rows_true_cols_predicted": [
+      [
+        695,
+        76,
+        120,
+        12
+      ],
+      [
+        53,
+        1273,
+        90,
+        27
+      ],
+      [
+        142,
+        77,
+        1185,
+        4
+      ],
+      [
+        51,
+        134,
+        20,
+        21
+      ]
+    ],
+    "note": "predict() after load_best_model_at_end. Epoch 2 has the higher macro-F1, and this accuracy matches the epoch-2 log."
+  },
+  "notebook": {
+    "path": "results/arsas/t4/Text_Classification_with_AraBERT_repro_t4.ipynb",
+    "original_download_sha256": "5fa8484bbb981908cff94f11b6cc5764c60a5341a51b7681190d825089f91748",
+    "sanitized_sha256": "952776dde856ce7f3fac834ca49dfadc0f9230dd568473ef9a4be174f1129f2f",
+    "sanitization": "Removed the output of the cell that prints the first training texts. Training logs were kept. No separate trainer_state.json was in the download."
+  },
+  "runtime_note": "The trainer reports train_runtime 778.1384 seconds. An earlier audit figure of 794.574 seconds is not in this notebook."
+}
