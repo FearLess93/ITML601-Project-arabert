@@ -30,10 +30,9 @@ Arabic tweet sentiment is difficult to measure because writers mix Modern
 Standard Arabic with dialect, informal orthography, and context-dependent
 polarity. This project audits the AraBERT classification example on ArSAS
 and compares AraBERT with TF-IDF plus logistic regression on the Arabic
-Jordanian General Tweets (AJGT) corpus. The reproduction notebook is prepared
-for the original unstratified ArSAS protocol, but a directly comparable
-training rerun has not been verified. The archived notebook output remains
-the reference for that procedure. On AJGT, both models share one stratified
+Jordanian General Tweets (AJGT) corpus. A Colab Tesla T4 rerun of the original unstratified ArSAS protocol is
+logged. The archived notebook output remains the reference for that
+procedure. On AJGT, both models share one stratified
 80/10/10 split, the same preprocessor, and validation-only model selection.
 At training seed 25, AraBERT reaches test macro-F1 0.944417 and accuracy
 0.944444, and the tuned lexical baseline reaches 0.872187 and 0.872222. A
@@ -41,7 +40,7 @@ paired bootstrap gives a 95\% confidence interval of [0.016676, 0.128297]
 for the macro-F1 difference, and an exact McNemar test gives \(p = 0.019157\).
 Across five fixed-split seeds, AraBERT mean macro-F1 is 0.945528 with sample
 standard deviation 0.006094. Conclusions are limited to the archived ArSAS
-reference and to the AJGT split evaluated here.
+records and to the AJGT split evaluated here.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -65,10 +64,9 @@ evidence. The comparison itself then needs a shared split, shared text
 processing, and a classical baseline whose hyperparameters are chosen
 without the test set.
 
-The work has three parts. First, it audits the ArSAS example and prepares a
-reproduction notebook for the original unstratified protocol. That notebook
-has not been run to a verified, directly comparable result, so the archived
-notebook output remains the reference. Second, it runs a controlled Tier 1
+The work has three parts. First, it audits the ArSAS example and logs a
+Colab T4 rerun of the original unstratified protocol. The archived notebook
+output remains the reference. Second, it runs a controlled Tier 1
 comparison on AJGT between the Twitter AraBERT checkpoint, with the
 repository preprocessor, and TF-IDF plus logistic regression. Third, it
 strengthens that comparison with validation-only tuning, five fixed-split
@@ -230,15 +228,12 @@ limitation of the original split: the same text can contribute both to
 training and to the held-out scores that select the checkpoint.
 
 The original saved notebook output is the verified reference for this
-procedure. Its scores are reported in Table~\ref{tab:beforeafter}. A
-separate claimed T4 rerun has no recovered \texttt{trainer\_state.json}.
-Those unverified scores appear only in that table.
-The reproduction notebook
-\texttt{examples/\allowbreak Text\_Classification\_with\_\allowbreak AraBERT\_repro.ipynb}
-is prepared for one new unstratified run of this protocol. That run has not
-been verified, and the notebook did not generate the archived scores. A
-local Apple MPS diagnostic used a stratified 80/20 split with the same
-random state, so its test partition differs from the source protocol.
+procedure. Its scores are reported in Table~\ref{tab:beforeafter}. A Colab
+Tesla T4 rerun of the same protocol is logged in
+\texttt{results/arsas/t4/}. That rerun does not replace the reference, and
+its checkpoint is still chosen on the held-out split. A local Apple MPS
+diagnostic used a stratified 80/20 split with the same random state, so its
+test partition differs from the source protocol.
 Table~\ref{tab:beforeafter} keeps these three records separate.
 
 The source notebook constructs
@@ -319,8 +314,8 @@ Dependencies &
 The notebook pins Transformers 4.12.2 and older tokenization dependencies. &
 The reproduction notebook declares Python-3.13-oriented pins
 (Transformers 4.51.3, SentencePiece 0.2.1, and the listed Arabic-text
-packages). Those pins are not described as a re-executed environment
-until a new training run completes. &
+packages). The Colab T4 run installed Transformers 4.51.3 and
+SentencePiece 0.2.1 before training. &
 The historical pin was not compatible with the current Colab Python
 runtime. \\
 Setup/data &
@@ -332,10 +327,9 @@ loaders, cross-validation, and ensemble sections. &
 Limit the run to the requested baseline and reduce unnecessary setup. \\
 Compute &
 The saved reference run used a Tesla P100. &
-The reproduction notebook is prepared and has not been trained. The archived
-notebook output remains the ArSAS reference. The claimed T4 log was not
-recovered. &
-Keep the archived reference separate from an unverified rerun. \\
+A Colab Tesla T4 run finished on 2026-12-13. The archived notebook output
+remains the ArSAS reference. &
+Keep the P100 reference separate from the T4 rerun. \\
 Evaluation &
 ArSAS uses an 80/20 split, and the held-out split is evaluated each epoch
 and used for checkpoint selection. &
@@ -394,7 +388,7 @@ Keep tweet text out of a future public export. \\
 
 \begin{table*}[t]
 \centering
-\caption{ArSAS reference, unverified T4 claim, stratified MPS diagnostic, and AJGT test results.}
+\caption{ArSAS reference, Colab T4 rerun, stratified MPS diagnostic, and AJGT test results.}
 \label{tab:beforeafter}
 \small
 \begin{tabularx}{\textwidth}{p{0.18\textwidth}Xrrp{0.15\textwidth}}
@@ -403,8 +397,8 @@ Experiment & Model/data & Macro-F1 & Accuracy & Status \\
 \midrule
 Source reference, epoch 1 & AraBERT / ArSAS & 0.648462 & 0.799749 & Archived output \\
 Source reference, epoch 2 & AraBERT / ArSAS & 0.654498 & 0.797487 & Archived output \\
-Claimed T4, epoch 1 & AraBERT / ArSAS & 0.625869 & 0.800000 & Unverified; no log \\
-Claimed T4, epoch 2 & AraBERT / ArSAS & 0.646494 & 0.797487 & Unverified; no log \\
+Colab T4, epoch 1 & AraBERT / ArSAS & 0.625869 & 0.800000 & Saved notebook \\
+Colab T4, epoch 2 & AraBERT / ArSAS & 0.646494 & 0.797487 & Saved notebook \\
 MPS diagnostic & AraBERT / ArSAS & 0.672266 & 0.804271 & Stratified split \\
 Tier 1 & AraBERT / AJGT & 0.944417 & 0.944444 & Completed, epoch 2 \\
 Tier 1 & TF-IDF + LR, \(C=30\) (val-tuned) / AJGT & 0.872187 & 0.872222 & Completed \\
@@ -421,10 +415,12 @@ sets, and splits. The AJGT rows are the Tier 1 comparison.
 In Table~\ref{tab:beforeafter}, the verified reference is the original saved
 notebook output: epoch-1 macro-F1 0.648462 and accuracy 0.799749, and epoch-2
 macro-F1 0.654498 and accuracy 0.797487, with evaluation loss increasing from
-0.535294 to 0.538277 over 994 steps in 452.7484 seconds. The same table lists
-the claimed T4 rerun as unverified because its log was not recovered. The
-Apple MPS row is the stratified diagnostic. No multi-seed estimate is
-available for the ArSAS reference.
+0.535294 to 0.538277 over 994 steps in 452.7484 seconds. The Colab T4
+rerun in the same table reports epoch-1 macro-F1 0.625869 and accuracy
+0.800000, and epoch-2 macro-F1 0.646494 and accuracy 0.797487. Evaluation
+loss moves from 0.531969 to 0.529451 over 994 steps in 778.1384 seconds on
+a Tesla T4. The Apple MPS row is the stratified diagnostic. No multi-seed
+estimate is available for either ArSAS run.
 
 \subsection{AJGT Tier 1}
 Both models were evaluated on the same stratified test split of 180 tweets
@@ -702,12 +698,11 @@ AJGT is much smaller than ArSAS, so its test estimates are less precise.
 The archived comparison uses the fixed 80/10/10 split and two epochs.
 
 \section{Conclusion}
-The project audits the AraBERT ArSAS example, prepares a reproduction
-notebook for the original unstratified protocol, and leaves that comparable
-rerun unverified. The original saved notebook output remains the reference
-and reports epoch-2 macro-F1 0.654498 and accuracy 0.797487. One archived
-notebook output does not establish run-to-run stability for ArSAS. The
-unverified T4 claim remains only in Table~\ref{tab:beforeafter}.
+The project audits the AraBERT ArSAS example and logs a Colab T4 rerun of
+the original unstratified protocol. The original saved notebook output
+remains the reference and reports epoch-2 macro-F1 0.654498 and accuracy
+0.797487. The T4 rerun reports epoch-2 macro-F1 0.646494 and accuracy
+0.797487. The two outputs do not establish run-to-run stability.
 The report now distinguishes the pinned AraBERT code and its AUB
 Software License Agreement from the project fork and dataset licenses.
 The AJGT Tier 1 experiment uses a common stratified split, explicit
