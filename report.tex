@@ -291,10 +291,11 @@ text-free prediction CSVs, and confusion matrices are in
 outside the repository.
 
 \section{Delta from Baseline}
-The following changes distinguish this project from the upstream AraBERT
-repository and the source notebook. The untouched notebook is retained for
-provenance; the reproduction notebook is a separate copy. Incidental local
-metadata such as \texttt{.DS\_Store} is not a project change and is excluded.
+Table~\ref{tab:delta} records the changes that distinguish this project from
+the upstream AraBERT repository and the source notebook. The untouched
+notebook is retained for provenance; the reproduction notebook is a separate
+copy. Incidental local metadata such as \texttt{.DS\_Store} is not a project
+change and is excluded.
 
 \begin{table*}[t]
 \centering
@@ -412,30 +413,28 @@ Tier 1 & TF-IDF + LR, \(C=30\) (val-tuned) / AJGT & 0.872187 & 0.872222 & Comple
 \end{table*}
 
 \section{Results}
-Table~\ref{tab:beforeafter} places the ArSAS records and the AJGT comparison
-in one view. They use different datasets, label sets, and splits. The AJGT
-rows are the Tier 1 comparison. They are a separate experiment from the
-ArSAS reference.
+The methods fix the AJGT split and the selection rule. Table~\ref{tab:beforeafter}
+then places the archived ArSAS reference, the stratified MPS diagnostic, and
+the AJGT Tier 1 scores in one view. Those rows use different datasets, label
+sets, and splits. The AJGT rows are the Tier 1 comparison.
 \subsection{ArSAS reference}
-Table~\ref{tab:beforeafter} separates the original saved notebook output,
-which is the verified reference, from the claimed T4 run whose log was not
-recovered. The original saved output reports epoch-1 macro-F1 0.648462
-and accuracy 0.799749, and epoch-2 macro-F1 0.654498 and accuracy 0.797487;
-evaluation loss increases from 0.535294 to 0.538277 over 994 steps in
-452.7484 seconds. The claimed T4 rows in the same table have no recovered
-log. The separate Apple
-MPS diagnostic used the stratified 80/20 split, which differs from the source
-protocol, and is reported only as that diagnostic. No multi-seed
-estimate is available for the ArSAS run.
+In Table~\ref{tab:beforeafter}, the verified reference is the original saved
+notebook output: epoch-1 macro-F1 0.648462 and accuracy 0.799749, and epoch-2
+macro-F1 0.654498 and accuracy 0.797487, with evaluation loss increasing from
+0.535294 to 0.538277 over 994 steps in 452.7484 seconds. The same table lists
+the claimed T4 rerun as unverified because its log was not recovered. The
+Apple MPS row is the stratified diagnostic. No multi-seed estimate is
+available for the ArSAS reference.
 
 \subsection{AJGT Tier 1}
 Both models were evaluated on the same stratified test split of 180 tweets
 (90 per class). AraBERT's checkpoint was selected using validation
-macro-F1, not the test set. Table~\ref{tab:ajgt-overall} shows the measured
-scores; the per-class metrics and confusion counts appear in the following
-tables. Table~\ref{tab:ajgt-overall} and the paired tests are the seed-25
-comparison. The five-seed means later in this section are a fixed-split
-stability summary, not a second paired test.
+macro-F1. The test split is scored after training.
+Table~\ref{tab:ajgt-overall} gives the seed-25 scores.
+Tables~\ref{tab:ajgt-per-class} and~\ref{tab:ajgt-confusion} give the
+per-class scores and the confusion counts. The five-seed means later in
+this section summarize stability on this fixed split. They are not a second
+paired test.
 
 \begin{table*}[t]
 \centering
@@ -551,15 +550,17 @@ The dashed line is the tuned TF-IDF baseline, constant on these seeds.}
 \end{figure}
 
 \section{Error Analysis}
-The Apple MPS ArSAS result is a stratified diagnostic. Its split differs
-from the source notebook, and it is separate from the unrecovered T4 log. It used Apple MPS with
-PyTorch 2.15.0 and Transformers 4.51.3, batch 4, gradient accumulation 8,
-and the held-out test set as the Trainer evaluation dataset. It reached
-accuracy 0.804271 and macro-F1 0.672266. The per-class support and F1 values
-were Mixed 244/0.2255, Negative 1477/0.8452, Neutral 1379/0.8544, and
-Positive 880/0.7640. Rows of the confusion matrix below are true
-classes and columns are predicted classes, in the order Mixed,
-Negative, Neutral, Positive.
+The AJGT comparison shows where the two classifiers disagree. The ArSAS
+diagnostic shows where one class collapses. Neither account is a completed
+human review of individual tweets.
+
+The stratified MPS diagnostic used Apple MPS with PyTorch 2.15.0 and
+Transformers 4.51.3, batch 4, and gradient accumulation 8. The held-out
+split was the Trainer evaluation set. It reached accuracy 0.804271 and
+macro-F1 0.672266. Per-class F1 was Negative 0.8452 (support 1477), Neutral
+0.8544 (1379), Positive 0.7640 (880), and Mixed 0.2255 (244). Rows of the
+confusion matrix below are true classes and columns are predicted classes,
+in the order Mixed, Negative, Neutral, Positive.
 \begin{center}
 \scriptsize
 \setlength{\tabcolsep}{3pt}
@@ -574,26 +575,32 @@ Positive & 21 & 68 & 121 & 670 \\
 \bottomrule
 \end{tabular}
 \end{center}
-The model most often confused Mixed with Negative (140 examples), and also
-confused Mixed with Positive (48) and Neutral (18). Mixed had recall
-0.1557, substantially below the other classes.
+The model most often confused Mixed with Negative (140 of 244), and also
+confused Mixed with Positive (48) and Neutral (18). Mixed recall was 0.1557.
+Mixed is the smallest ArSAS class, about 6.1\% of the 19,897 rows, and a
+mixed label can contain both positive and negative cues. Class imbalance and
+that representational difficulty are plausible contributors to the low Mixed
+F1. This diagnostic does not separate those contributors experimentally.
 
 The seed-25 test split contains 10 AraBERT errors and 23 TF-IDF errors,
 with 3 examples wrong for both models (30 unique error rows total,
 consistent with the McNemar table counts 150/20/7/3).
-All 30 have preliminary automatic labels from \texttt{kiro/auto}. The
-public notes do not quote the tweets. These labels are not independently
-human-reviewed. A blank two-reviewer sheet records agreement, disagreement,
-and adjudication, and every row is still \texttt{pending\_human\_review}.
+All 30 rows carry preliminary automatic labels. The public notes do not
+quote the tweets, and no independent reader has checked those labels. The
+two-reviewer sheet is still blank on every row.
 
-The preliminary primary-category counts are context dependency 15, negation
-7, ambiguous sentiment 6, sarcasm 1, and other/uncertain 1. No primary
-automatic category is dialect alone, although dialect appears as a secondary
-automatic label on some rows. Twelve of the fifteen context-dependency
-labels, and six of the seven negation labels, are TF-IDF-only errors. Of
-the six ambiguous-sentiment labels, three are AraBERT-only errors, one is
-a TF-IDF-only error, and two are errors by both models. These counts
-describe the automatic pass only.
+Table~\ref{tab:errors} gives the automatic primary categories: context
+dependency 15, negation 7, ambiguous sentiment 6, sarcasm 1, and
+other/uncertain 1. No primary automatic category is dialect alone, although
+dialect appears as a secondary automatic label on some rows. Excluding the
+three shared errors, the 20 TF-IDF-only errors are context dependency 12,
+negation 6, ambiguous sentiment 1, and other/uncertain 1. Eighteen of those
+20 are context dependency or negation. The 7 AraBERT-only errors are context
+dependency 3, ambiguous sentiment 3, and sarcasm 1. These are shares of the
+observed errors, not rates among all tweets that contain negation or
+context-dependent wording. The sheet for two reviewers is still blank, so
+this contrast is not a human finding. A privacy-preserving case study would
+require that review.
 
 \begin{table*}[t]
 \centering
@@ -636,10 +643,9 @@ Tweet-level sentiment labels compress context-dependent language into a
 small set of categories. Sarcasm, quotation, code-switching, dialect
 variation, and political or culturally sensitive expressions can make a
 tweet difficult to label without its conversational context. ArSAS has a
-small Mixed class share (about 6.1\%). On the stratified MPS diagnostic,
-Mixed F1 was about 0.2255, far below the other ArSAS classes. Macro-F1
-prevents larger classes from dominating the metric, but that single score
-does not show whether Mixed is recognized reliably. AJGT has only positive and negative
+small Mixed class share (about 6.1\%). The error analysis gives the
+diagnostic's per-class scores. Macro-F1 keeps the Mixed class visible in the
+average, and the per-class F1 shows that Mixed is the weak class. AJGT has only positive and negative
 labels according to its repository description, so it cannot test
 neutrality or mixed sentiment. Any conclusions must remain specific to the
 datasets, labels, splits, and outputs actually evaluated.
@@ -648,9 +654,9 @@ datasets, labels, splits, and outputs actually evaluated.
 The corpora contain social-media text. Public availability does not remove
 privacy expectations or make every secondary use appropriate. The report
 does not include the dataset archives, user identifiers, or a full list of
-posts. Error samples should use AraBERT-preprocessed text, which replaces
-URLs, email addresses, and mentions; this does not guarantee that a
-remaining passage cannot be searched to identify its author. Publishing
+posts. The public error files omit tweet text. Preprocessing replaces
+URLs, email addresses, and mentions, and a remaining passage may still be
+searchable to its author. Publishing
 long verbatim excerpts, attempting re-identification, or using these models
 to infer traits of individual authors would go beyond the educational use
 of the corpora.
@@ -662,8 +668,7 @@ the AraBERT codebase's nested \texttt{arabert/LICENSE} is the AUB Software
 License Agreement at the pinned commit. These separate terms do not grant
 rights to redistribute the ArSAS archive or its third-party Twitter posts.
 The AJGT spreadsheet, ArSAS archive, and generated tweet-level outputs
-should not be committed or redistributed unless the applicable rights and
-course rules allow it.
+remain outside this repository.
 
 \subsection{Misuse and deployment}
 Sentiment classifiers can be misused for political-opinion monitoring,
@@ -689,9 +694,7 @@ pretraining-corpus overlap with these tweets was not measured. The local
 AJGT workbook's byte identity with the pinned source revision was not
 independently verified.
 
-The claimed T4 rerun has no recovered log, so its hardware and loss
-trajectory cannot be checked from this repository. Python and Transformers
-versions can also change numerical results. The ArSAS reference uses one
+Python and Transformers versions can change numerical results. The ArSAS reference uses one
 training seed. The AJGT five-seed summary keeps the split fixed. A run that
 redraws the split was not archived.
 
@@ -702,9 +705,9 @@ The archived comparison uses the fixed 80/10/10 split and two epochs.
 The project audits the AraBERT ArSAS example, prepares a reproduction
 notebook for the original unstratified protocol, and leaves that comparable
 rerun unverified. The original saved notebook output remains the reference
-and reports epoch-2 macro-F1 0.654498 and accuracy 0.797487. A claimed T4
-rerun has no recovered log. One archived
-notebook output does not establish run-to-run stability for ArSAS.
+and reports epoch-2 macro-F1 0.654498 and accuracy 0.797487. One archived
+notebook output does not establish run-to-run stability for ArSAS. The
+unverified T4 claim remains only in Table~\ref{tab:beforeafter}.
 The report now distinguishes the pinned AraBERT code and its AUB
 Software License Agreement from the project fork and dataset licenses.
 The AJGT Tier 1 experiment uses a common stratified split, explicit
